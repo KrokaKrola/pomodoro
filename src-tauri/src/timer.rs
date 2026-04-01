@@ -1,0 +1,191 @@
+use serde::{Deserialize, Serialize};
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Emitter};
+use tokio::time::{interval, Duration};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Stage {
+    Work,
+    ShortBreak,
+    LongBreak,
+}
+
+impl Stage {
+    pub fn duration_secs(&self) -> u32 {
+        match self {
+            Stage::Work => 25 * 60,
+            Stage::ShortBreak => 5 * 60,
+            Stage::LongBreak => 15 * 60,
+        }
+    }
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            Stage::Work => "Focus",
+            Stage::ShortBreak => "Short Break",
+            Stage::LongBreak => "Long Break",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Status {
+    Idle,
+    Running,
+    Paused,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimerState {
+    pub stage: Stage,
+    pub status: Status,
+    pub remaining_secs: u32,
+    pub current_pomodoro: u8,
+    pub completed_today: u32,
+    pub total_stage_secs: u32,
+}
+
+impl Default for TimerState {
+    fn default() -> Self {
+        Self {
+            stage: Stage::Work,
+            status: Status::Idle,
+            remaining_secs: Stage::Work.duration_secs(),
+            current_pomodoro: 1,
+            completed_today: 0,
+            total_stage_secs: Stage::Work.duration_secs(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StageChangedPayload {
+    pub new_stage: Stage,
+    pub previous_stage: Stage,
+    pub completed_pomodoros: u32,
+    pub current_pomodoro: u8,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPreferences {
+    pub sound_enabled: bool,
+    pub dnd_enabled: bool,
+}
+
+impl Default for AppPreferences {
+    fn default() -> Self {
+        Self {
+            sound_enabled: true,
+            dnd_enabled: true,
+        }
+    }
+}
+
+pub type SharedTimerState = Arc<Mutex<TimerState>>;
+pub type SharedPreferences = Arc<Mutex<AppPreferences>>;
+
+pub fn format_time(secs: u32) -> String {
+    let m = secs / 60;
+    let s = secs % 60;
+    format!("{:02}:{:02}", m, s)
+}
+
+pub fn play_sound(sound: &str) {
+    let path = format!("/System/Library/Sounds/{}.aiff", sound);
+    std::thread::spawn(move || {
+        let _ = std::process::Command::new("afplay").arg(&path).output();
+    });
+}
+
+pub fn toggle_dnd(enable: bool) {
+    std::thread::spawn(move || {
+        let shortcut_name = if enable {
+            "Enable DND"
+        } else {
+            "Disable DND"
+        };
+        let _ = std::process::Command::new("shortcuts")
+            .args(["run", shortcut_name])
+            .output();
+    });
+}
+
+pub fn update_tray_title(app: &AppHandle, title: &str) {
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_title(Some(title));
+    }
+}
+
+pub fn spawn_timer_loop(app_handle: AppHandle, state: SharedTimerState, prefs: SharedPreferences) {
+    tauri::async_runtime::spawn(async move {
+        let mut tick = interval(Duration::from_secs(1));
+        loop {
+            tick.tick().await;
+
+            let mut s = state.lock().unwrap();
+            if s.status != Status::Running {
+                continue;
+            }
+
+            if s.remaining_secs == 0 {
+                let previous_stage = s.stage;
+                let was_work = s.stage == Stage::Work;
+                let p = prefs.lock().unwrap().clone();
+
+                if was_work {
+                    s.completed_today += 1;
+                    if p.sound_enabled {
+                        play_sound("Hero");
+                    }
+                    if p.dnd_enabled {
+                        toggle_dnd(false);
+                    }
+
+                    if s.current_pomodoro >= 4 {
+                        s.stage = Stage::LongBreak;
+                        s.current_pomodoro = 1;
+                    } else {
+                        s.stage = Stage::ShortBreak;
+                        s.current_pomodoro += 1;
+                    }
+                } else {
+                    if p.sound_enabled {
+                        play_sound("Glass");
+                    }
+                    s.stage = Stage::Work;
+                    if p.dnd_enabled {
+                        toggle_dnd(true);
+                    }
+                }
+
+                s.remaining_secs = s.stage.duration_secs();
+                s.total_stage_secs = s.stage.duration_secs();
+
+                let payload = StageChangedPayload {
+                    new_stage: s.stage,
+                    previous_stage,
+                    completed_pomodoros: s.completed_today,
+                    current_pomodoro: s.current_pomodoro,
+                };
+
+                update_tray_title(&app_handle, &format_time(s.remaining_secs));
+                let _ = app_handle.emit("stage-changed", &payload);
+                let _ = app_handle.emit("timer-tick", &*s);
+                continue;
+            }
+
+            s.remaining_secs -= 1;
+            let time_str = format_time(s.remaining_secs);
+            let state_clone = s.clone();
+            drop(s);
+
+            update_tray_title(&app_handle, &time_str);
+            let _ = app_handle.emit("timer-tick", &state_clone);
+        }
+    });
+}
