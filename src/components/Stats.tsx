@@ -125,9 +125,15 @@ export function Stats({ today, stats, streak }: StatsProps) {
             const sessions = day?.sessions ?? [];
             const isToday = key === todayKey;
 
+            const focusMinutes = day?.focusMinutes ?? 0;
+            const totalHours = focusMinutes / 60;
+            const minsPerPomodoro = pomodoros > 0 ? focusMinutes / pomodoros : 0;
             const tooltipLines = [
-              `${key}: ${pomodoros} pomodoro${pomodoros !== 1 ? "s" : ""}`,
-              ...sessions.map((s) => `${s.label} ×${s.count}`),
+              `${key}: ${pomodoros} pomodoro${pomodoros !== 1 ? "s" : ""} · ${totalHours.toFixed(1)}h`,
+              ...sessions.map((s) => {
+                const sessionHours = (s.count * minsPerPomodoro) / 60;
+                return `${s.label} ×${s.count} · ${sessionHours.toFixed(1)}h`;
+              }),
             ];
 
             return (
