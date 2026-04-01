@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import type { DailyStats, Stats as StatsType } from "../lib/types";
 
 interface StatsProps {
@@ -40,10 +41,47 @@ function heatColor(pomodoros: number): string {
 const MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const DAY_LABELS = ["S","M","T","W","T","F","S"];
 
+interface TooltipState {
+  lines: string[];
+  x: number;
+  y: number;
+  cellHeight: number;
+}
+
 export function Stats({ today, stats, streak }: StatsProps) {
   const now = new Date();
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!tooltip || !tooltipRef.current) return;
+    const el = tooltipRef.current;
+    const { width, height } = el.getBoundingClientRect();
+    const margin = 6;
+    const vw = window.innerWidth;
+
+    let x = tooltip.x;
+    let y = tooltip.y;
+
+    // flip below if not enough space above
+    const above = y - height - margin;
+    if (above < margin) {
+      el.style.top = `${Math.round(tooltip.y + tooltip.cellHeight + margin)}px`;
+    } else {
+      el.style.top = `${Math.round(above)}px`;
+    }
+
+    // clamp horizontally
+    const left = x - width / 2;
+    const right = x + width / 2;
+    if (left < margin) x = margin + width / 2;
+    else if (right > vw - margin) x = vw - margin - width / 2;
+    el.style.left = `${Math.round(x - width / 2)}px`;
+    el.style.transform = "none";
+    el.style.visibility = "visible";
+  }, [tooltip]);
 
   const hasPrev = Object.keys(stats.dailyStats).some((k) => {
     const d = new Date(k);
@@ -128,29 +166,27 @@ export function Stats({ today, stats, streak }: StatsProps) {
             const focusMinutes = day?.focusMinutes ?? 0;
             const totalHours = focusMinutes / 60;
             const minsPerPomodoro = pomodoros > 0 ? focusMinutes / pomodoros : 0;
-            const tooltipLines = [
+            const tooltipLines = pomodoros > 0 ? [
               `${key}: ${pomodoros} pomodoro${pomodoros !== 1 ? "s" : ""} · ${totalHours.toFixed(1)}h`,
               ...sessions.map((s) => {
                 const sessionHours = (s.count * minsPerPomodoro) / 60;
                 return `${s.label} ×${s.count} · ${sessionHours.toFixed(1)}h`;
               }),
-            ];
+            ] : null;
 
             return (
               <div
                 key={key}
                 className={`heatmap-cell${isToday ? " heatmap-cell--today" : ""}${pomodoros > 0 ? " heatmap-cell--has-data" : ""}`}
                 style={{ background: heatColor(pomodoros) }}
+                onMouseEnter={tooltipLines ? (e) => {
+                  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                  setTooltip({ lines: tooltipLines, x: rect.left + rect.width / 2, y: rect.top, cellHeight: rect.height });
+                } : undefined}
+                onMouseLeave={tooltipLines ? () => setTooltip(null) : undefined}
               >
                 {pomodoros > 0 && (
                   <span className="heatmap-cell-num">{pomodoros}</span>
-                )}
-                {pomodoros > 0 && (
-                  <div className="heatmap-tooltip">
-                    {tooltipLines.map((line, li) => (
-                      <span key={li}>{line}</span>
-                    ))}
-                  </div>
                 )}
               </div>
             );
@@ -169,6 +205,19 @@ export function Stats({ today, stats, streak }: StatsProps) {
           <span className="heatmap-legend-label">More</span>
         </div>
       </div>
+
+      {tooltip && createPortal(
+        <div
+          ref={tooltipRef}
+          className="heatmap-tooltip heatmap-tooltip--visible"
+          style={{ left: tooltip.x, top: tooltip.y, transform: "none", visibility: "hidden" }}
+        >
+          {tooltip.lines.map((line, li) => (
+            <span key={li}>{line}</span>
+          ))}
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

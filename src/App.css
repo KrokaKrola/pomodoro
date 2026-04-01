@@ -340,7 +340,7 @@
 }
 
 .heatmap-cell:hover {
-  opacity: 0.8;
+  filter: brightness(0.8);
 }
 
 .heatmap-cell--empty {
@@ -368,20 +368,20 @@
 
 .heatmap-tooltip {
   display: none;
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
+  position: fixed;
   background: #1e1e2e;
   border: 1px solid var(--border);
-  opacity: 1;
   border-radius: 6px;
   padding: 6px 8px;
   white-space: nowrap;
-  z-index: 100;
+  z-index: 1000;
   flex-direction: column;
   gap: 3px;
   pointer-events: none;
+}
+
+.heatmap-tooltip--visible {
+  display: flex;
 }
 
 .heatmap-tooltip span {
@@ -393,10 +393,6 @@
 .heatmap-tooltip span:first-child {
   color: #fff;
   font-weight: 500;
-}
-
-.heatmap-cell--has-data:hover .heatmap-tooltip {
-  display: flex;
 }
 
 .heatmap-legend {
