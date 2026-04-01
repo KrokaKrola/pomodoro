@@ -20,6 +20,14 @@ impl Stage {
         }
     }
 
+    pub fn duration_secs_from_prefs(&self, prefs: &AppPreferences) -> u32 {
+        match self {
+            Stage::Work => prefs.work_mins * 60,
+            Stage::ShortBreak => prefs.short_break_mins * 60,
+            Stage::LongBreak => prefs.long_break_mins * 60,
+        }
+    }
+
     pub fn label(&self) -> &'static str {
         match self {
             Stage::Work => "Focus",
@@ -46,6 +54,7 @@ pub struct TimerState {
     pub current_pomodoro: u8,
     pub completed_today: u32,
     pub total_stage_secs: u32,
+    pub next_stage_skipped: bool,
 }
 
 impl Default for TimerState {
@@ -57,6 +66,7 @@ impl Default for TimerState {
             current_pomodoro: 1,
             completed_today: 0,
             total_stage_secs: Stage::Work.duration_secs(),
+            next_stage_skipped: false,
         }
     }
 }
@@ -68,6 +78,8 @@ pub struct StageChangedPayload {
     pub previous_stage: Stage,
     pub completed_pomodoros: u32,
     pub current_pomodoro: u8,
+    pub skipped: bool,
+    pub work_mins: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -75,6 +87,12 @@ pub struct StageChangedPayload {
 pub struct AppPreferences {
     pub sound_enabled: bool,
     pub dnd_enabled: bool,
+    pub work_mins: u32,
+    pub short_break_mins: u32,
+    pub long_break_mins: u32,
+    pub cycles_before_long_break: u8,
+    pub auto_start_next: bool,
+    pub notifications_enabled: bool,
 }
 
 impl Default for AppPreferences {
@@ -82,6 +100,12 @@ impl Default for AppPreferences {
         Self {
             sound_enabled: true,
             dnd_enabled: true,
+            work_mins: 25,
+            short_break_mins: 5,
+            long_break_mins: 15,
+            cycles_before_long_break: 4,
+            auto_start_next: false,
+            notifications_enabled: true,
         }
     }
 }
@@ -135,10 +159,15 @@ pub fn spawn_timer_loop(app_handle: AppHandle, state: SharedTimerState, prefs: S
             if s.remaining_secs == 0 {
                 let previous_stage = s.stage;
                 let was_work = s.stage == Stage::Work;
+                let skipped = s.next_stage_skipped;
+                s.next_stage_skipped = false;
                 let p = prefs.lock().unwrap().clone();
+                let work_mins = p.work_mins;
 
                 if was_work {
-                    s.completed_today += 1;
+                    if !skipped {
+                        s.completed_today += 1;
+                    }
                     if p.sound_enabled {
                         play_sound("Hero");
                     }
@@ -146,7 +175,7 @@ pub fn spawn_timer_loop(app_handle: AppHandle, state: SharedTimerState, prefs: S
                         toggle_dnd(false);
                     }
 
-                    if s.current_pomodoro >= 4 {
+                    if s.current_pomodoro >= p.cycles_before_long_break {
                         s.stage = Stage::LongBreak;
                         s.current_pomodoro = 1;
                     } else {
@@ -163,15 +192,41 @@ pub fn spawn_timer_loop(app_handle: AppHandle, state: SharedTimerState, prefs: S
                     }
                 }
 
-                s.remaining_secs = s.stage.duration_secs();
-                s.total_stage_secs = s.stage.duration_secs();
+                s.remaining_secs = s.stage.duration_secs_from_prefs(&p);
+                s.total_stage_secs = s.stage.duration_secs_from_prefs(&p);
+
+                if !p.auto_start_next {
+                    s.status = Status::Idle;
+                }
 
                 let payload = StageChangedPayload {
                     new_stage: s.stage,
                     previous_stage,
                     completed_pomodoros: s.completed_today,
                     current_pomodoro: s.current_pomodoro,
+                    skipped,
+                    work_mins,
                 };
+
+                if p.notifications_enabled {
+                    let title = if was_work && !skipped {
+                        "Focus session complete!".to_string()
+                    } else if was_work {
+                        "Focus session skipped".to_string()
+                    } else {
+                        "Break over — time to focus!".to_string()
+                    };
+                    let body = format!("Starting {}", s.stage.label());
+                    let app_clone = app_handle.clone();
+                    std::thread::spawn(move || {
+                        use tauri_plugin_notification::NotificationExt;
+                        let _ = app_clone.notification()
+                            .builder()
+                            .title(&title)
+                            .body(&body)
+                            .show();
+                    });
+                }
 
                 update_tray_title(&app_handle, &format_time(s.remaining_secs));
                 let _ = app_handle.emit("stage-changed", &payload);

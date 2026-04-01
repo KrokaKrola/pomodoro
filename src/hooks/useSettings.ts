@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { load } from "@tauri-apps/plugin-store";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
-import { updatePreferences } from "../lib/commands";
+import { updatePreferences, updateTimerSettings } from "../lib/commands";
 
 export interface Settings {
   soundEnabled: boolean;
   dndEnabled: boolean;
   autostartEnabled: boolean;
+  autoStartNext: boolean;
+  notificationsEnabled: boolean;
+  workMins: number;
+  shortBreakMins: number;
+  longBreakMins: number;
+  cyclesBeforeLongBreak: number;
 }
 
 const STORE_FILE = "settings.json";
@@ -15,9 +21,15 @@ const DEFAULT_SETTINGS: Settings = {
   soundEnabled: true,
   dndEnabled: true,
   autostartEnabled: false,
+  autoStartNext: false,
+  notificationsEnabled: true,
+  workMins: 25,
+  shortBreakMins: 5,
+  longBreakMins: 15,
+  cyclesBeforeLongBreak: 4,
 };
 
-export function useSettings() {
+export function useSettings(onTimerSettingsApplied?: () => void) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
 
   useEffect(() => {
@@ -25,8 +37,16 @@ export function useSettings() {
       const store = await load(STORE_FILE);
       const saved = await store.get<Settings>("settings");
       if (saved) {
-        setSettings(saved);
-        updatePreferences(saved.soundEnabled, saved.dndEnabled);
+        const merged = { ...DEFAULT_SETTINGS, ...saved };
+        setSettings(merged);
+        updatePreferences(merged.soundEnabled, merged.dndEnabled, merged.autoStartNext, merged.notificationsEnabled);
+        await updateTimerSettings(
+          merged.workMins,
+          merged.shortBreakMins,
+          merged.longBreakMins,
+          merged.cyclesBeforeLongBreak,
+        );
+        onTimerSettingsApplied?.();
       }
       const autostart = await isEnabled();
       setSettings((s) => ({ ...s, autostartEnabled: autostart }));
@@ -36,13 +56,24 @@ export function useSettings() {
   const updateSettings = useCallback(async (patch: Partial<Settings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
-      // Persist to store
       load(STORE_FILE).then((store) => {
         store.set("settings", next);
         store.save();
       });
-      // Sync to Rust backend
-      updatePreferences(next.soundEnabled, next.dndEnabled);
+      updatePreferences(next.soundEnabled, next.dndEnabled, next.autoStartNext, next.notificationsEnabled);
+      if (
+        patch.workMins !== undefined ||
+        patch.shortBreakMins !== undefined ||
+        patch.longBreakMins !== undefined ||
+        patch.cyclesBeforeLongBreak !== undefined
+      ) {
+        updateTimerSettings(
+          next.workMins,
+          next.shortBreakMins,
+          next.longBreakMins,
+          next.cyclesBeforeLongBreak,
+        ).then(() => onTimerSettingsApplied?.());
+      }
       return next;
     });
 

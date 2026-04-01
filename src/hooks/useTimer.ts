@@ -42,10 +42,11 @@ export function useTimer() {
 
   return {
     ...state,
-    start: startTimer,
-    pause: pauseTimer,
-    resume: resumeTimer,
-    skip: skipStage,
-    reset: resetTimer,
+    refresh: () => getTimerState().then(setState),
+    start: () => startTimer().then(setState),
+    pause: () => pauseTimer().then(setState),
+    resume: () => resumeTimer().then(setState),
+    skip: () => skipStage().then(setState),
+    reset: () => resetTimer().then(setState),
   };
 }

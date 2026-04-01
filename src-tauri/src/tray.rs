@@ -1,12 +1,13 @@
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
-    AppHandle,
+    AppHandle, Manager,
 };
 
 use crate::timer::{format_time, SharedTimerState, Stage, Status};
 
 pub fn create_tray(app: &AppHandle, state: SharedTimerState) -> tauri::Result<()> {
+    let open_i = MenuItem::with_id(app, "open", "Open Pomodoro", true, None::<&str>)?;
     let start_i = MenuItem::with_id(app, "start", "Start", true, None::<&str>)?;
     let pause_i = MenuItem::with_id(app, "pause", "Pause", true, None::<&str>)?;
     let resume_i = MenuItem::with_id(app, "resume", "Resume", true, None::<&str>)?;
@@ -16,7 +17,7 @@ pub fn create_tray(app: &AppHandle, state: SharedTimerState) -> tauri::Result<()
 
     let menu = Menu::with_items(
         app,
-        &[&start_i, &pause_i, &resume_i, &skip_i, &reset_i, &quit_i],
+        &[&open_i, &start_i, &pause_i, &resume_i, &skip_i, &reset_i, &quit_i],
     )?;
 
     let state_clone = state.clone();
@@ -26,10 +27,24 @@ pub fn create_tray(app: &AppHandle, state: SharedTimerState) -> tauri::Result<()
         .title("--:--")
         .tooltip("Pomodoro Timer")
         .menu(&menu)
-        .show_menu_on_left_click(true)
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(move |_tray, event| {
+            if let tauri::tray::TrayIconEvent::Click { .. } = event {
+                if let Some(window) = _tray.app_handle().get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
+        })
         .on_menu_event(move |_app, event| {
             let mut s = state_clone.lock().unwrap();
             match event.id().as_ref() {
+                "open" => {
+                    if let Some(window) = _app.get_webview_window("main") {
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    }
+                }
                 "start" => {
                     if s.status == Status::Idle {
                         s.status = Status::Running;

@@ -15,11 +15,19 @@ export interface StageChangedPayload {
   previousStage: Stage;
   completedPomodoros: number;
   currentPomodoro: number;
+  skipped: boolean;
+  workMins: number;
+}
+
+export interface SessionEntry {
+  label: string;
+  count: number;
 }
 
 export interface DailyStats {
   pomodoros: number;
   focusMinutes: number;
+  sessions: SessionEntry[];
 }
 
 export interface Stats {
