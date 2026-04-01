@@ -145,6 +145,12 @@ pub fn update_tray_title(app: &AppHandle, title: &str) {
     }
 }
 
+pub fn clear_tray_title(app: &AppHandle) {
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_title(Some(""));
+    }
+}
+
 pub fn spawn_timer_loop(app_handle: AppHandle, state: SharedTimerState, prefs: SharedPreferences) {
     tauri::async_runtime::spawn(async move {
         let mut tick = interval(Duration::from_secs(1));
@@ -171,6 +177,7 @@ pub fn spawn_timer_loop(app_handle: AppHandle, state: SharedTimerState, prefs: S
                     if p.sound_enabled {
                         play_sound("Hero");
                     }
+                    // Always disable DND when work ends (break starts)
                     if p.dnd_enabled {
                         toggle_dnd(false);
                     }
@@ -187,7 +194,9 @@ pub fn spawn_timer_loop(app_handle: AppHandle, state: SharedTimerState, prefs: S
                         play_sound("Glass");
                     }
                     s.stage = Stage::Work;
-                    if p.dnd_enabled {
+                    // Only re-enable DND automatically if auto_start_next is on;
+                    // otherwise start_timer will enable it when user clicks Start
+                    if p.dnd_enabled && p.auto_start_next {
                         toggle_dnd(true);
                     }
                 }
@@ -199,6 +208,7 @@ pub fn spawn_timer_loop(app_handle: AppHandle, state: SharedTimerState, prefs: S
                     s.status = Status::Idle;
                 }
 
+                let going_idle = s.status == Status::Idle;
                 let payload = StageChangedPayload {
                     new_stage: s.stage,
                     previous_stage,
@@ -228,7 +238,11 @@ pub fn spawn_timer_loop(app_handle: AppHandle, state: SharedTimerState, prefs: S
                     });
                 }
 
-                update_tray_title(&app_handle, &format_time(s.remaining_secs));
+                if going_idle {
+                    clear_tray_title(&app_handle);
+                } else {
+                    update_tray_title(&app_handle, &format_time(s.remaining_secs));
+                }
                 let _ = app_handle.emit("stage-changed", &payload);
                 let _ = app_handle.emit("timer-tick", &*s);
                 continue;

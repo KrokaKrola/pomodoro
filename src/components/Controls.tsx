@@ -35,14 +35,14 @@ export function Controls({
         </button>
       )}
       {(status === "running" || status === "paused") && (
-        <>
-          <button className="btn btn-ghost" onClick={onSkip}>
-            Skip
-          </button>
-          <button className="btn btn-ghost" onClick={onReset}>
-            Reset
-          </button>
-        </>
+        <button className="btn btn-ghost" onClick={onSkip}>
+          Skip
+        </button>
+      )}
+      {(status === "running" || status === "paused" || status === "idle") && (
+        <button className="btn btn-ghost" onClick={onReset}>
+          Reset
+        </button>
       )}
     </div>
   );

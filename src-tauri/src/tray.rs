@@ -4,9 +4,9 @@ use tauri::{
     AppHandle, Manager,
 };
 
-use crate::timer::{format_time, SharedTimerState, Stage, Status};
+use crate::timer::{format_time, SharedPreferences, SharedTimerState, Stage, Status};
 
-pub fn create_tray(app: &AppHandle, state: SharedTimerState) -> tauri::Result<()> {
+pub fn create_tray(app: &AppHandle, state: SharedTimerState, prefs: SharedPreferences) -> tauri::Result<()> {
     let open_i = MenuItem::with_id(app, "open", "Open Pomodoro", true, None::<&str>)?;
     let start_i = MenuItem::with_id(app, "start", "Start", true, None::<&str>)?;
     let pause_i = MenuItem::with_id(app, "pause", "Pause", true, None::<&str>)?;
@@ -21,10 +21,10 @@ pub fn create_tray(app: &AppHandle, state: SharedTimerState) -> tauri::Result<()
     )?;
 
     let state_clone = state.clone();
+    let prefs_clone = prefs.clone();
     let app_handle = app.clone();
 
     TrayIconBuilder::with_id("main")
-        .title("--:--")
         .tooltip("Pomodoro Timer")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -47,10 +47,13 @@ pub fn create_tray(app: &AppHandle, state: SharedTimerState) -> tauri::Result<()
                 }
                 "start" => {
                     if s.status == Status::Idle {
+                        let p = prefs_clone.lock().unwrap();
+                        let work_secs = Stage::Work.duration_secs_from_prefs(&p);
+                        drop(p);
                         s.status = Status::Running;
                         s.stage = Stage::Work;
-                        s.remaining_secs = Stage::Work.duration_secs();
-                        s.total_stage_secs = Stage::Work.duration_secs();
+                        s.remaining_secs = work_secs;
+                        s.total_stage_secs = work_secs;
                         s.current_pomodoro = 1;
                         crate::timer::toggle_dnd(true);
                         let title = format_time(s.remaining_secs);
@@ -76,9 +79,14 @@ pub fn create_tray(app: &AppHandle, state: SharedTimerState) -> tauri::Result<()
                     }
                 }
                 "reset" => {
+                    let p = prefs_clone.lock().unwrap();
+                    let work_secs = Stage::Work.duration_secs_from_prefs(&p);
+                    drop(p);
                     *s = Default::default();
+                    s.remaining_secs = work_secs;
+                    s.total_stage_secs = work_secs;
                     if let Some(tray) = app_handle.tray_by_id("main") {
-                        let _ = tray.set_title(Some("--:--"));
+                        let _ = tray.set_title(Some(""));
                     }
                 }
                 "quit" => {

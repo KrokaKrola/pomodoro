@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
-import { load } from "@tauri-apps/plugin-store";
-import type { Stats, StageChangedPayload, DailyStats, SessionEntry } from "../lib/types";
+import { useCallback, useEffect, useState } from 'react';
+import { listen } from '@tauri-apps/api/event';
+import { load } from '@tauri-apps/plugin-store';
+import type {
+  Stats,
+  StageChangedPayload,
+  DailyStats,
+  SessionEntry,
+} from '../lib/types';
 
-const STORE_FILE = "stats.json";
+const STORE_FILE = 'stats.json';
 
 const DEFAULT_STATS: Stats = {
   totalPomodoros: 0,
@@ -40,7 +45,7 @@ function addSession(sessions: SessionEntry[], label: string): SessionEntry[] {
   const existing = sessions.find((s) => s.label === trimmed);
   if (existing) {
     return sessions.map((s) =>
-      s.label === trimmed ? { ...s, count: s.count + 1 } : s
+      s.label === trimmed ? { ...s, count: s.count + 1 } : s,
     );
   }
   return [...sessions, { label: trimmed, count: 1 }];
@@ -51,7 +56,7 @@ export function useStats(taskLabelRef: React.RefObject<string>) {
 
   const loadStats = useCallback(async () => {
     const store = await load(STORE_FILE);
-    const saved = await store.get<Stats>("stats");
+    const saved = await store.get<Stats>('stats');
     if (saved) {
       setStats(saved);
     }
@@ -60,10 +65,10 @@ export function useStats(taskLabelRef: React.RefObject<string>) {
   useEffect(() => {
     loadStats();
 
-    const unlisten = listen<StageChangedPayload>("stage-changed", (event) => {
+    const unlisten = listen<StageChangedPayload>('stage-changed', (event) => {
       const { previousStage, skipped, workMins } = event.payload;
-      if (previousStage === "work" && !skipped) {
-        const label = taskLabelRef.current ?? "";
+      if (previousStage === 'work' && !skipped) {
+        const label = taskLabelRef.current ?? '';
         setStats((prev) => {
           const key = todayKey();
           const daily: DailyStats = prev.dailyStats[key] ?? {
@@ -84,7 +89,7 @@ export function useStats(taskLabelRef: React.RefObject<string>) {
             },
           };
           load(STORE_FILE).then((store) => {
-            store.set("stats", updated);
+            store.set('stats', updated);
             store.save();
           });
           return updated;

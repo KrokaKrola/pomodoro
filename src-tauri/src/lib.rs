@@ -1,12 +1,10 @@
-mod dnd;
-mod stats;
 mod timer;
 mod tray;
 
 use std::sync::{Arc, Mutex};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use timer::{
-    format_time, AppPreferences, SharedPreferences, SharedTimerState, Stage, Status, TimerState,
+    clear_tray_title, format_time, AppPreferences, SharedPreferences, SharedTimerState, Stage, Status, TimerState,
 };
 
 #[tauri::command]
@@ -59,9 +57,12 @@ fn skip_stage(state: tauri::State<'_, SharedTimerState>) -> TimerState {
 #[tauri::command]
 fn reset_timer(state: tauri::State<'_, SharedTimerState>, prefs: tauri::State<'_, SharedPreferences>, app: AppHandle) -> TimerState {
     let mut s = state.lock().unwrap();
-    *s = TimerState::default();
-    timer::update_tray_title(&app, "--:--");
     let p = prefs.lock().unwrap();
+    let work_secs = Stage::Work.duration_secs_from_prefs(&p);
+    *s = TimerState::default();
+    s.remaining_secs = work_secs;
+    s.total_stage_secs = work_secs;
+    clear_tray_title(&app);
     if p.dnd_enabled {
         timer::toggle_dnd(false);
     }
@@ -71,6 +72,38 @@ fn reset_timer(state: tauri::State<'_, SharedTimerState>, prefs: tauri::State<'_
 #[tauri::command]
 fn get_timer_state(state: tauri::State<'_, SharedTimerState>) -> TimerState {
     state.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn restore_timer_state(
+    state: tauri::State<'_, SharedTimerState>,
+    prefs: tauri::State<'_, SharedPreferences>,
+    app: AppHandle,
+    stage: Stage,
+    remaining_secs: u32,
+    current_pomodoro: u8,
+    completed_today: u32,
+    total_stage_secs: u32,
+) -> TimerState {
+    let mut s = state.lock().unwrap();
+    s.stage = stage;
+    s.status = Status::Idle;
+    s.remaining_secs = remaining_secs;
+    s.current_pomodoro = current_pomodoro;
+    s.completed_today = completed_today;
+    s.total_stage_secs = total_stage_secs;
+    s.next_stage_skipped = false;
+    let p = prefs.lock().unwrap();
+    // Apply saved duration if prefs have changed since last session
+    let saved_total = stage.duration_secs_from_prefs(&p);
+    if total_stage_secs != saved_total {
+        s.total_stage_secs = saved_total;
+        // Scale remaining proportionally so the ring looks right
+        let ratio = remaining_secs as f64 / total_stage_secs.max(1) as f64;
+        s.remaining_secs = (ratio * saved_total as f64).round() as u32;
+    }
+    clear_tray_title(&app);
+    s.clone()
 }
 
 #[tauri::command]
@@ -106,7 +139,7 @@ fn update_timer_settings(
     if s.status == Status::Idle {
         s.remaining_secs = Stage::Work.duration_secs_from_prefs(&p_clone);
         s.total_stage_secs = Stage::Work.duration_secs_from_prefs(&p_clone);
-        timer::update_tray_title(&app, &format_time(s.remaining_secs));
+        clear_tray_title(&app);
     }
 
     p_clone
@@ -141,6 +174,7 @@ pub fn run() {
             skip_stage,
             reset_timer,
             get_timer_state,
+            restore_timer_state,
             update_preferences,
             get_preferences,
             update_timer_settings,
@@ -160,11 +194,19 @@ pub fn run() {
                 )?;
             }
 
-            tray::create_tray(app.handle(), timer_state.clone())?;
+            tray::create_tray(app.handle(), timer_state.clone(), preferences.clone())?;
             timer::spawn_timer_loop(app.handle().clone(), timer_state.clone(), preferences.clone());
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Reopen { .. } = event {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show().ok();
+                    let _ = window.set_focus().ok();
+                }
+            }
+        });
 }

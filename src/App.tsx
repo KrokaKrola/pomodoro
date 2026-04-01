@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Timer } from "./components/Timer";
 import { Controls } from "./components/Controls";
 import { StageIndicator } from "./components/StageIndicator";
 import { Stats } from "./components/Stats";
 import { Settings } from "./components/Settings";
-import { useTimer } from "./hooks/useTimer";
+import { useTimer, loadPersistedSession, saveSession } from "./hooks/useTimer";
 import { useStats } from "./hooks/useStats";
 import { useSettings } from "./hooks/useSettings";
 import "./App.css";
@@ -16,12 +16,91 @@ function App() {
   const [taskLabel, setTaskLabel] = useState("");
   const taskLabelRef = useRef(taskLabel);
   const { stats, today, streak } = useStats(taskLabelRef);
-  const { settings, updateSettings } = useSettings(timer.refresh);
   const [view, setView] = useState<View>("timer");
+
+  // Restore persisted session after settings have been applied to avoid race
+  function restoreSession() {
+    loadPersistedSession().then((session) => {
+      if (!session) return;
+      timer.restore(session);
+      setTaskLabel(session.taskLabel);
+      taskLabelRef.current = session.taskLabel;
+    });
+  }
+
+  const { settings, updateSettings } = useSettings(restoreSession);
+
+  // Persist on meaningful state changes (not every tick)
+  useEffect(() => {
+    saveSession(
+      {
+        stage: timer.stage,
+        status: timer.status,
+        remainingSecs: timer.remainingSecs,
+        currentPomodoro: timer.currentPomodoro,
+        completedToday: timer.completedToday,
+        totalStageSecs: timer.totalStageSecs,
+      },
+      taskLabelRef.current,
+    );
+  }, [timer.stage, timer.status, timer.currentPomodoro, timer.completedToday]);
+
+  const timerRef = useRef(timer);
+  timerRef.current = timer;
+  // Periodic save every 60s to capture remainingSecs mid-session
+  useEffect(() => {
+    const id = setInterval(() => {
+      const t = timerRef.current;
+      saveSession(
+        {
+          stage: t.stage,
+          status: t.status,
+          remainingSecs: t.remainingSecs,
+          currentPomodoro: t.currentPomodoro,
+          completedToday: t.completedToday,
+          totalStageSecs: t.totalStageSecs,
+        },
+        taskLabelRef.current,
+      );
+    }, 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.visibilityState === "hidden") {
+        const t = timerRef.current;
+        saveSession(
+          {
+            stage: t.stage,
+            status: t.status,
+            remainingSecs: t.remainingSecs,
+            currentPomodoro: t.currentPomodoro,
+            completedToday: t.completedToday,
+            totalStageSecs: t.totalStageSecs,
+          },
+          taskLabelRef.current,
+        );
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, []);
 
   function handleTaskLabelChange(value: string) {
     setTaskLabel(value);
     taskLabelRef.current = value;
+    saveSession(
+      {
+        stage: timer.stage,
+        status: timer.status,
+        remainingSecs: timer.remainingSecs,
+        currentPomodoro: timer.currentPomodoro,
+        completedToday: timer.completedToday,
+        totalStageSecs: timer.totalStageSecs,
+      },
+      value,
+    );
   }
 
   return (
