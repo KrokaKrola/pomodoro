@@ -12,10 +12,6 @@ fn start_timer(state: tauri::State<'_, SharedTimerState>, prefs: tauri::State<'_
     let mut s = state.lock().unwrap();
     if s.status == Status::Idle {
         let p = prefs.lock().unwrap();
-        // Fresh start: reset to work session
-        if s.stage == Stage::Work && s.remaining_secs == s.total_stage_secs {
-            s.current_pomodoro = 1;
-        }
         s.status = Status::Running;
         if s.stage == Stage::Work && p.dnd_enabled {
             timer::toggle_dnd(true);
