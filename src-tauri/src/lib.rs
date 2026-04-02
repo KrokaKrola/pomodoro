@@ -40,12 +40,13 @@ fn resume_timer(state: tauri::State<'_, SharedTimerState>) -> TimerState {
 }
 
 #[tauri::command]
-fn skip_stage(state: tauri::State<'_, SharedTimerState>) -> TimerState {
+fn skip_stage(state: tauri::State<'_, SharedTimerState>, app: AppHandle) -> TimerState {
     let mut s = state.lock().unwrap();
     if s.status == Status::Running || s.status == Status::Paused {
         s.next_stage_skipped = true;
         s.remaining_secs = 0;
         s.status = Status::Running;
+        clear_tray_title(&app);
     }
     s.clone()
 }

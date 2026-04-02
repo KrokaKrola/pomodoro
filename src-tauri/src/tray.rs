@@ -74,8 +74,10 @@ pub fn create_tray(app: &AppHandle, state: SharedTimerState, prefs: SharedPrefer
                 }
                 "skip" => {
                     if s.status == Status::Running || s.status == Status::Paused {
+                        s.next_stage_skipped = true;
                         s.remaining_secs = 0;
                         s.status = Status::Running;
+                        crate::timer::clear_tray_title(&app_handle);
                     }
                 }
                 "reset" => {
@@ -86,7 +88,7 @@ pub fn create_tray(app: &AppHandle, state: SharedTimerState, prefs: SharedPrefer
                     s.remaining_secs = work_secs;
                     s.total_stage_secs = work_secs;
                     if let Some(tray) = app_handle.tray_by_id("main") {
-                        let _ = tray.set_title(Some(""));
+                        let _ = tray.set_title(None::<&str>);
                     }
                 }
                 "quit" => {

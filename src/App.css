@@ -207,6 +207,13 @@
 }
 
 /* Task input */
+.task-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
 .task-input {
   width: 100%;
   background: rgba(255, 255, 255, 0.05);
@@ -218,6 +225,13 @@
   font-size: 14px;
   outline: none;
   transition: border-color 0.2s;
+  cursor: default;
+}
+
+.task-input--editing {
+  cursor: text;
+  padding-right: 80px;
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .task-input::placeholder {
@@ -226,6 +240,42 @@
 
 .task-input:focus {
   border-color: rgba(255, 255, 255, 0.25);
+}
+
+.task-input-actions {
+  position: absolute;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.task-action-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+  padding: 0;
+}
+
+.task-action-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.task-action-btn--confirm:hover {
+  color: #4ade80;
+}
+
+.task-action-btn--cancel:hover {
+  color: #f87171;
 }
 
 /* Stats */
