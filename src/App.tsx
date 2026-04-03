@@ -4,6 +4,7 @@ import { Controls } from "./components/Controls";
 import { StageIndicator } from "./components/StageIndicator";
 import { Stats } from "./components/Stats";
 import { Settings } from "./components/Settings";
+import { ConfirmModal } from "./components/ConfirmModal";
 import { useTimer, loadPersistedSession, saveSession } from "./hooks/useTimer";
 import { useStats } from "./hooks/useStats";
 import { useSettings } from "./hooks/useSettings";
@@ -31,6 +32,7 @@ function App() {
   }
 
   const { settings, updateSettings } = useSettings(restoreSession);
+  const [showStopConfirm, setShowStopConfirm] = useState(false);
 
   // Persist on meaningful state changes (not every tick)
   useEffect(() => {
@@ -225,8 +227,15 @@ function App() {
               onPause={timer.pause}
               onResume={timer.resume}
               onSkip={timer.skip}
-              onReset={timer.reset}
+              onReset={() => setShowStopConfirm(true)}
             />
+            {showStopConfirm && (
+              <ConfirmModal
+                message="Stop the current session and reset the timer?"
+                onConfirm={() => { timer.reset(); setShowStopConfirm(false); }}
+                onCancel={() => setShowStopConfirm(false)}
+              />
+            )}
           </>
         )}
 
