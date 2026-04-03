@@ -218,6 +218,9 @@ function App() {
             </div>
             <Controls
               status={timer.status}
+              stage={timer.stage}
+              currentPomodoro={timer.currentPomodoro}
+              completedToday={timer.completedToday}
               onStart={timer.start}
               onPause={timer.pause}
               onResume={timer.resume}
