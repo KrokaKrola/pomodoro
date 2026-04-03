@@ -38,6 +38,8 @@
 }
 
 .timer-adjust {
+  position: absolute;
+  top: -48px;
   display: flex;
   gap: 12px;
 }
