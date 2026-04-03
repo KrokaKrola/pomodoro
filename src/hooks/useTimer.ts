@@ -8,6 +8,7 @@ import {
   resumeTimer,
   skipStage,
   resetTimer,
+  adjustTime,
   getTimerState,
   restoreTimerState,
 } from "../lib/commands";
@@ -74,6 +75,7 @@ export function useTimer() {
     resume: () => resumeTimer().then(setState),
     skip: () => skipStage().then(setState),
     reset: () => resetTimer().then(setState),
+    adjustTime: (deltaSecs: number) => adjustTime(deltaSecs).then(setState),
     restore: (session: PersistedSession) =>
       restoreTimerState(
         session.stage,

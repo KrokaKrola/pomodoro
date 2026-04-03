@@ -154,8 +154,10 @@ function App() {
           <>
             <Timer
               stage={timer.stage}
+              status={timer.status}
               remainingSecs={timer.remainingSecs}
               totalStageSecs={timer.totalStageSecs}
+              onAdjustTime={timer.adjustTime}
             />
             <StageIndicator
               currentPomodoro={timer.currentPomodoro}

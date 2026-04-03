@@ -86,6 +86,19 @@ fn reset_timer(state: tauri::State<'_, SharedTimerState>, prefs: tauri::State<'_
 }
 
 #[tauri::command]
+fn adjust_time(state: tauri::State<'_, SharedTimerState>, app: AppHandle, delta_secs: i32) -> TimerState {
+    let mut s = state.lock().unwrap();
+    let new_remaining = (s.remaining_secs as i32 + delta_secs)
+        .max(0)
+        .min(s.total_stage_secs as i32) as u32;
+    s.remaining_secs = new_remaining;
+    if s.status == Status::Running || s.status == Status::Paused {
+        timer::update_tray_title(&app, &format_time(s.remaining_secs));
+    }
+    s.clone()
+}
+
+#[tauri::command]
 fn get_timer_state(state: tauri::State<'_, SharedTimerState>) -> TimerState {
     state.lock().unwrap().clone()
 }
@@ -189,6 +202,7 @@ pub fn run() {
             resume_timer,
             skip_stage,
             reset_timer,
+            adjust_time,
             get_timer_state,
             restore_timer_state,
             update_preferences,

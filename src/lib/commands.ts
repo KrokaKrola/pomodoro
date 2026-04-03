@@ -13,6 +13,7 @@ export const restoreTimerState = (
   completedToday: number,
   totalStageSecs: number,
 ) => invoke<TimerState>("restore_timer_state", { stage, remainingSecs, currentPomodoro, completedToday, totalStageSecs });
+export const adjustTime = (deltaSecs: number) => invoke<TimerState>("adjust_time", { deltaSecs });
 export const getTimerState = () => invoke<TimerState>("get_timer_state");
 export const updatePreferences = (soundEnabled: boolean, dndEnabled: boolean, autoStartNext: boolean, notificationsEnabled: boolean) =>
   invoke("update_preferences", { soundEnabled, dndEnabled, autoStartNext, notificationsEnabled });
