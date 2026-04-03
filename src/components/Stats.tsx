@@ -30,11 +30,12 @@ function getMonthGrid(year: number, month: number): (string | null)[][] {
   return weeks;
 }
 
-function heatColor(pomodoros: number): string {
-  if (pomodoros === 0) return "var(--heat-0)";
-  if (pomodoros <= 2) return "var(--heat-1)";
-  if (pomodoros <= 4) return "var(--heat-2)";
-  if (pomodoros <= 7) return "var(--heat-3)";
+function heatColor(hours: number, maxHours: number): string {
+  if (hours === 0 || maxHours === 0) return "var(--heat-0)";
+  const ratio = hours / maxHours;
+  if (ratio < 0.25) return "var(--heat-1)";
+  if (ratio < 0.5) return "var(--heat-2)";
+  if (ratio < 0.75) return "var(--heat-3)";
   return "var(--heat-4)";
 }
 
@@ -102,6 +103,12 @@ export function Stats({ today, stats, streak }: StatsProps) {
 
   const weeks = getMonthGrid(viewYear, viewMonth);
   const todayKey = now.toISOString().slice(0, 10);
+
+  const maxHours = weeks.flat().reduce((max, key) => {
+    if (!key) return max;
+    const minutes = stats.dailyStats[key]?.focusMinutes ?? 0;
+    return Math.max(max, minutes / 60);
+  }, 0);
 
   return (
     <div className="stats">
@@ -174,19 +181,25 @@ export function Stats({ today, stats, streak }: StatsProps) {
               }),
             ] : null;
 
+            const displayHours = totalHours >= 1
+              ? `${totalHours.toFixed(1)}h`
+              : focusMinutes > 0
+                ? `${Math.round(focusMinutes)}m`
+                : null;
+
             return (
               <div
                 key={key}
-                className={`heatmap-cell${isToday ? " heatmap-cell--today" : ""}${pomodoros > 0 ? " heatmap-cell--has-data" : ""}`}
-                style={{ background: heatColor(pomodoros) }}
+                className={`heatmap-cell${isToday ? " heatmap-cell--today" : ""}${focusMinutes > 0 ? " heatmap-cell--has-data" : ""}`}
+                style={{ background: heatColor(totalHours, maxHours) }}
                 onMouseEnter={tooltipLines ? (e) => {
                   const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                   setTooltip({ lines: tooltipLines, x: rect.left + rect.width / 2, y: rect.top, cellHeight: rect.height });
                 } : undefined}
                 onMouseLeave={tooltipLines ? () => setTooltip(null) : undefined}
               >
-                {pomodoros > 0 && (
-                  <span className="heatmap-cell-num">{pomodoros}</span>
+                {displayHours && (
+                  <span className="heatmap-cell-num">{displayHours}</span>
                 )}
               </div>
             );
@@ -199,7 +212,7 @@ export function Stats({ today, stats, streak }: StatsProps) {
             <div
               key={i}
               className="heatmap-legend-cell"
-              style={{ background: heatColor([0,1,3,5,8][i]) }}
+              style={{ background: heatColor([0, 0.1, 0.35, 0.6, 1][i], 1) }}
             />
           ))}
           <span className="heatmap-legend-label">More</span>

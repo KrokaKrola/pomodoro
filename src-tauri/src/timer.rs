@@ -250,10 +250,10 @@ pub fn spawn_timer_loop(app_handle: AppHandle, state: SharedTimerState, prefs: S
 
             s.remaining_secs -= 1;
             let time_str = format_time(s.remaining_secs);
+            update_tray_title(&app_handle, &time_str);
             let state_clone = s.clone();
             drop(s);
 
-            update_tray_title(&app_handle, &time_str);
             let _ = app_handle.emit("timer-tick", &state_clone);
         }
     });

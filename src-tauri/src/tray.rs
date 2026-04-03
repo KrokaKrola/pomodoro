@@ -74,6 +74,9 @@ pub fn create_tray(app: &AppHandle, state: SharedTimerState, prefs: SharedPrefer
                 }
                 "skip" => {
                     if s.status == Status::Running || s.status == Status::Paused {
+                        let p = prefs_clone.lock().unwrap();
+                        crate::maybe_credit_partial_work(&s, &p, &app_handle);
+                        drop(p);
                         s.next_stage_skipped = true;
                         s.remaining_secs = 0;
                         s.status = Status::Running;
@@ -83,6 +86,7 @@ pub fn create_tray(app: &AppHandle, state: SharedTimerState, prefs: SharedPrefer
                 "reset" => {
                     let p = prefs_clone.lock().unwrap();
                     let work_secs = Stage::Work.duration_secs_from_prefs(&p);
+                    crate::maybe_credit_partial_work(&s, &p, &app_handle);
                     drop(p);
                     *s = Default::default();
                     s.remaining_secs = work_secs;

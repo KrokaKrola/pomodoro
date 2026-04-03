@@ -65,6 +65,13 @@ export function useStats(taskLabelRef: React.RefObject<string>) {
   useEffect(() => {
     loadStats();
 
+    const saveStats = (updated: Stats) => {
+      load(STORE_FILE).then((store) => {
+        store.set('stats', updated);
+        store.save();
+      });
+    };
+
     const unlisten = listen<StageChangedPayload>('stage-changed', (event) => {
       const { previousStage, skipped, workMins } = event.payload;
       if (previousStage === 'work' && !skipped) {
@@ -88,17 +95,40 @@ export function useStats(taskLabelRef: React.RefObject<string>) {
               },
             },
           };
-          load(STORE_FILE).then((store) => {
-            store.set('stats', updated);
-            store.save();
-          });
+          saveStats(updated);
           return updated;
         });
       }
     });
 
+    const unlistenPartial = listen<number>('partial-work-credited', (event) => {
+      const mins = event.payload;
+      setStats((prev) => {
+        const key = todayKey();
+        const daily: DailyStats = prev.dailyStats[key] ?? {
+          pomodoros: 0,
+          focusMinutes: 0,
+          sessions: [],
+        };
+        const updated: Stats = {
+          ...prev,
+          totalFocusMinutes: prev.totalFocusMinutes + mins,
+          dailyStats: {
+            ...prev.dailyStats,
+            [key]: {
+              ...daily,
+              focusMinutes: daily.focusMinutes + mins,
+            },
+          },
+        };
+        saveStats(updated);
+        return updated;
+      });
+    });
+
     return () => {
       unlisten.then((f) => f());
+      unlistenPartial.then((f) => f());
     };
   }, [loadStats]);
 

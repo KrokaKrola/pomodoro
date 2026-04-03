@@ -2,9 +2,10 @@ mod timer;
 mod tray;
 
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use timer::{
-    clear_tray_title, format_time, AppPreferences, SharedPreferences, SharedTimerState, Stage, Status, TimerState,
+    clear_tray_title, format_time, AppPreferences, SharedPreferences, SharedTimerState, Stage,
+    Status, TimerState,
 };
 
 #[tauri::command]
@@ -40,9 +41,12 @@ fn resume_timer(state: tauri::State<'_, SharedTimerState>) -> TimerState {
 }
 
 #[tauri::command]
-fn skip_stage(state: tauri::State<'_, SharedTimerState>, app: AppHandle) -> TimerState {
+fn skip_stage(state: tauri::State<'_, SharedTimerState>, prefs: tauri::State<'_, SharedPreferences>, app: AppHandle) -> TimerState {
     let mut s = state.lock().unwrap();
     if s.status == Status::Running || s.status == Status::Paused {
+        let p = prefs.lock().unwrap();
+        maybe_credit_partial_work(&s, &p, &app);
+        drop(p);
         s.next_stage_skipped = true;
         s.remaining_secs = 0;
         s.status = Status::Running;
@@ -51,10 +55,25 @@ fn skip_stage(state: tauri::State<'_, SharedTimerState>, app: AppHandle) -> Time
     s.clone()
 }
 
+/// Emits a `stage-changed` event crediting elapsed work minutes, if any meaningful
+/// work time was logged (>= 1 min) before a reset.
+pub fn maybe_credit_partial_work(s: &TimerState, _p: &AppPreferences, app: &AppHandle) {
+    if s.stage != Stage::Work || s.status == Status::Idle {
+        return;
+    }
+    let elapsed_secs = s.total_stage_secs.saturating_sub(s.remaining_secs);
+    let elapsed_mins = elapsed_secs / 60;
+    if elapsed_mins == 0 {
+        return;
+    }
+    let _ = app.emit("partial-work-credited", elapsed_mins);
+}
+
 #[tauri::command]
 fn reset_timer(state: tauri::State<'_, SharedTimerState>, prefs: tauri::State<'_, SharedPreferences>, app: AppHandle) -> TimerState {
     let mut s = state.lock().unwrap();
     let p = prefs.lock().unwrap();
+    maybe_credit_partial_work(&s, &p, &app);
     let work_secs = Stage::Work.duration_secs_from_prefs(&p);
     *s = TimerState::default();
     s.remaining_secs = work_secs;
