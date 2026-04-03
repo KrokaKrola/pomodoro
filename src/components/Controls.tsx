@@ -35,8 +35,11 @@ export function Controls({
         </button>
       )}
       {(status === "running" || status === "paused") && (
-        <button className="btn btn-ghost" onClick={onSkip}>
-          Skip
+        <button className="btn btn-ghost btn-icon" onClick={onSkip} title="Skip">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5,4 15,12 5,20" />
+            <rect x="17" y="4" width="3" height="16" rx="1" />
+          </svg>
         </button>
       )}
       {(status === "running" || status === "paused") && (
