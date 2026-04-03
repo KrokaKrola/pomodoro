@@ -180,7 +180,12 @@
 
 .btn-primary:hover {
   background: #c0392b;
-  transform: scale(1.02);
+  box-shadow: 0 4px 20px rgba(231, 76, 60, 0.45);
+}
+
+.btn-primary:active {
+  background: #a93226;
+  box-shadow: 0 2px 8px rgba(231, 76, 60, 0.3);
 }
 
 .btn-secondary {
