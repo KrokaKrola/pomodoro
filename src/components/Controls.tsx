@@ -39,9 +39,9 @@ export function Controls({
           Skip
         </button>
       )}
-      {(status === "running" || status === "paused" || status === "idle") && (
+      {(status === "running" || status === "paused") && (
         <button className="btn btn-ghost" onClick={onReset}>
-          Reset
+          Stop session
         </button>
       )}
     </div>
