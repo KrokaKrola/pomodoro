@@ -148,6 +148,8 @@ pub fn update_tray_title(app: &AppHandle, title: &str) {
 pub fn clear_tray_title(app: &AppHandle) {
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_title(None::<&str>);
+        let _ = tray.set_visible(false);
+        let _ = tray.set_visible(true);
     }
 }
 
