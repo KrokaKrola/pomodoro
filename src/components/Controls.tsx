@@ -40,8 +40,10 @@ export function Controls({
         </button>
       )}
       {(status === "running" || status === "paused") && (
-        <button className="btn btn-ghost" onClick={onReset}>
-          Stop session
+        <button className="btn btn-ghost btn-icon" onClick={onReset} title="Stop session">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+          </svg>
         </button>
       )}
     </div>
