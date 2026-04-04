@@ -9,6 +9,7 @@ export interface Settings {
   autostartEnabled: boolean;
   autoStartNext: boolean;
   notificationsEnabled: boolean;
+  requireLabelOnStart: boolean;
   workMins: number;
   shortBreakMins: number;
   longBreakMins: number;
@@ -23,6 +24,7 @@ const DEFAULT_SETTINGS: Settings = {
   autostartEnabled: false,
   autoStartNext: false,
   notificationsEnabled: true,
+  requireLabelOnStart: false,
   workMins: 25,
   shortBreakMins: 5,
   longBreakMins: 15,

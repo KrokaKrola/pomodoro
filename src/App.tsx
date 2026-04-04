@@ -33,6 +33,7 @@ function App() {
 
   const { settings, updateSettings } = useSettings(restoreSession);
   const [showStopConfirm, setShowStopConfirm] = useState(false);
+  const [showNoLabelConfirm, setShowNoLabelConfirm] = useState(false);
 
   // Persist on meaningful state changes (not every tick)
   useEffect(() => {
@@ -223,7 +224,13 @@ function App() {
               stage={timer.stage}
               currentPomodoro={timer.currentPomodoro}
               completedToday={timer.completedToday}
-              onStart={timer.start}
+              onStart={() => {
+                if (settings.requireLabelOnStart && !taskLabel) {
+                  setShowNoLabelConfirm(true);
+                } else {
+                  timer.start();
+                }
+              }}
               onPause={timer.pause}
               onResume={timer.resume}
               onSkip={timer.skip}
@@ -234,6 +241,14 @@ function App() {
                 message="Stop the current session and reset the timer?"
                 onConfirm={() => { timer.reset(); setShowStopConfirm(false); }}
                 onCancel={() => setShowStopConfirm(false)}
+              />
+            )}
+            {showNoLabelConfirm && (
+              <ConfirmModal
+                message="No label set. Start the session anyway?"
+                confirmLabel="Start"
+                onConfirm={() => { timer.start(); setShowNoLabelConfirm(false); }}
+                onCancel={() => setShowNoLabelConfirm(false)}
               />
             )}
           </>

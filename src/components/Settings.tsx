@@ -131,6 +131,15 @@ export function Settings({ settings, onUpdate }: SettingsProps) {
           onChange={(e) => onUpdate({ autostartEnabled: e.target.checked })}
         />
       </label>
+      <label className="toggle-row">
+        <span>Require label to start</span>
+        <input
+          type="checkbox"
+          className="toggle"
+          checked={settings.requireLabelOnStart}
+          onChange={(e) => onUpdate({ requireLabelOnStart: e.target.checked })}
+        />
+      </label>
       {settings.dndEnabled && (
         <p className="settings-hint">
           DND requires macOS Shortcuts named "Enable DND" and "Disable DND".
