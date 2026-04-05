@@ -26,6 +26,7 @@ export function Controls({
   const isInitialState =
     status === "idle" && stage === "work" && currentPomodoro === 1 && completedToday === 0;
   const showSessionButtons = !isInitialState;
+  const isIdleBreak = status === "idle" && (stage === "shortBreak" || stage === "longBreak");
 
   return (
     <div className="controls">
@@ -44,7 +45,7 @@ export function Controls({
           Resume
         </button>
       )}
-      {showSessionButtons && (
+      {(showSessionButtons || isIdleBreak) && (
         <button className="btn btn-ghost btn-icon" onClick={onSkip} title="Skip">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
             <polygon points="5,4 15,12 5,20" />
@@ -52,7 +53,7 @@ export function Controls({
           </svg>
         </button>
       )}
-      {showSessionButtons && (
+      {(showSessionButtons || isIdleBreak) && (
         <button className="btn btn-ghost btn-icon" onClick={onReset} title="Stop session">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
             <rect x="4" y="4" width="16" height="16" rx="2" />

@@ -51,6 +51,24 @@ fn skip_stage(state: tauri::State<'_, SharedTimerState>, prefs: tauri::State<'_,
         s.remaining_secs = 0;
         s.status = Status::Running;
         clear_tray_title(&app);
+    } else if s.status == Status::Idle && s.stage != Stage::Work {
+        let p = prefs.lock().unwrap();
+        let work_secs = Stage::Work.duration_secs_from_prefs(&p);
+        let previous_stage = s.stage;
+        s.stage = Stage::Work;
+        s.remaining_secs = work_secs;
+        s.total_stage_secs = work_secs;
+        let payload = timer::StageChangedPayload {
+            new_stage: Stage::Work,
+            previous_stage,
+            completed_pomodoros: s.completed_today,
+            current_pomodoro: s.current_pomodoro,
+            skipped: true,
+            work_mins: p.work_mins,
+        };
+        drop(p);
+        clear_tray_title(&app);
+        let _ = app.emit("stage-changed", &payload);
     }
     s.clone()
 }
