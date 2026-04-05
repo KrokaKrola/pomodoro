@@ -24,7 +24,15 @@ pub fn create_tray(app: &AppHandle, state: SharedTimerState, prefs: SharedPrefer
     let prefs_clone = prefs.clone();
     let app_handle = app.clone();
 
+    let tray_icon_bytes = include_bytes!("../icons/tray-icon-template.png");
+    let tray_img = image::load_from_memory(tray_icon_bytes).map_err(|e| tauri::Error::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))?;
+    let tray_rgba = tray_img.to_rgba8();
+    let (tw, th) = tray_rgba.dimensions();
+    let tray_icon = tauri::image::Image::new_owned(tray_rgba.into_raw(), tw, th);
+
     TrayIconBuilder::with_id("main")
+        .icon(tray_icon)
+        .icon_as_template(true)
         .tooltip("Pomodoro Timer")
         .menu(&menu)
         .show_menu_on_left_click(false)

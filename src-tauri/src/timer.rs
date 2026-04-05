@@ -141,15 +141,22 @@ pub fn toggle_dnd(enable: bool) {
 
 pub fn update_tray_title(app: &AppHandle, title: &str) {
     if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_icon(None);
         let _ = tray.set_title(Some(title));
     }
 }
 
 pub fn clear_tray_title(app: &AppHandle) {
     if let Some(tray) = app.tray_by_id("main") {
-        let _ = tray.set_title(None::<&str>);
-        let _ = tray.set_visible(false);
-        let _ = tray.set_visible(true);
+        let icon_bytes = include_bytes!("../icons/tray-icon-template.png");
+        if let Ok(img) = image::load_from_memory(icon_bytes) {
+            let rgba = img.to_rgba8();
+            let (w, h) = rgba.dimensions();
+            let icon = tauri::image::Image::new_owned(rgba.into_raw(), w, h);
+            let _ = tray.set_icon(Some(icon));
+            let _ = tray.set_title(Some(""));
+            let _ = tray.set_icon_as_template(true);
+        }
     }
 }
 
