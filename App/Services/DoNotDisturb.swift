@@ -1,7 +1,7 @@
-import Foundation
+import AppKit
 import os
 
-/// macOS has no public API for Focus modes, so this runs user-made Shortcuts.
+/// macOS has no public API for Focus modes, so this runs Shortcuts that the user adds from the app bundle.
 final class DoNotDisturb {
     static let enableShortcut = "Enable DND"
     static let disableShortcut = "Disable DND"
@@ -23,6 +23,15 @@ final class DoNotDisturb {
     static func missingShortcuts() async -> [String] {
         let installed = await installedShortcuts()
         return [enableShortcut, disableShortcut].filter { !installed.contains($0) }
+    }
+
+    /// macOS always asks the user to confirm adding a shortcut.
+    static func openForAdding(_ shortcut: String) {
+        guard let file = Bundle.main.url(forResource: shortcut, withExtension: "shortcut") else {
+            Logger().error("\(shortcut).shortcut is missing from the app bundle")
+            return
+        }
+        NSWorkspace.shared.open(file)
     }
 
     private static func installedShortcuts() async -> Set<String> {

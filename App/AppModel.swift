@@ -223,6 +223,12 @@ final class AppModel {
         if engine.status == .running { doNotDisturb.enable() }
     }
 
+    func testDoNotDisturb() async {
+        doNotDisturb.enable()
+        try? await Task.sleep(for: .seconds(3))
+        syncDoNotDisturb()
+    }
+
     private func syncAppNap() {
         if engine.status == .running {
             appNapBlocker = appNapBlocker ?? ProcessInfo.processInfo.beginActivity(

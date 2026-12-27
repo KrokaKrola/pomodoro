@@ -84,7 +84,8 @@ struct TimerSettings: View {
 
 struct FocusSettings: View {
     @Environment(AppModel.self) private var model
-    @State private var missingShortcuts: [String] = []
+    @State private var missingShortcuts: [String]?
+    @State private var isTestingDND = false
 
     var body: some View {
         @Bindable var preferences = model.preferences
@@ -101,14 +102,48 @@ struct FocusSettings: View {
         Section {
             Toggle(isOn: $preferences.values.dndEnabled) {
                 Text("Do Not Disturb while focusing")
-                if preferences.values.dndEnabled, !missingShortcuts.isEmpty {
-                    Text("Create in the Shortcuts app: \(missingShortcuts.map { "“\($0)”" }.formatted(.list(type: .and))).")
-                }
+                Text("macOS allows this only through the Shortcuts app.")
+            }
+            if preferences.values.dndEnabled, let missingShortcuts {
+                if missingShortcuts.isEmpty { dndTest } else { dndSetup(missingShortcuts) }
             }
         }
-        .task(id: preferences.values.dndEnabled) {
-            if preferences.values.dndEnabled { missingShortcuts = await DoNotDisturb.missingShortcuts() }
+        .task(id: preferences.values.dndEnabled) { await findMissingShortcuts() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await findMissingShortcuts() }
         }
+    }
+
+    @ViewBuilder
+    private func dndSetup(_ missingShortcuts: [String]) -> some View {
+        Text("Add each shortcut below: click Add, confirm with “Add Shortcut” in the window that opens, then come back here.")
+            .foregroundStyle(.secondary)
+        ForEach(missingShortcuts, id: \.self) { shortcut in
+            LabeledContent("“\(shortcut)” shortcut") {
+                Button("Add…") { DoNotDisturb.openForAdding(shortcut) }
+            }
+        }
+    }
+
+    private var dndTest: some View {
+        LabeledContent {
+            Button("Test") {
+                isTestingDND = true
+                Task {
+                    await model.testDoNotDisturb()
+                    isTestingDND = false
+                }
+            }
+            .disabled(isTestingDND || model.engine.status != .idle)
+        } label: {
+            Label("Shortcuts added", systemImage: "checkmark.circle.fill")
+            Text("Test turns Do Not Disturb on for 3 seconds. If macOS asks for permission, allow it.")
+        }
+    }
+
+    private func findMissingShortcuts() async {
+        guard model.preferences.values.dndEnabled else { return }
+        missingShortcuts = await DoNotDisturb.missingShortcuts()
     }
 }
 
