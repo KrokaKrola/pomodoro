@@ -14,19 +14,22 @@ struct HotKey: Codable, Equatable {
     static let controlOptionP = HotKey(keyCode: 35, modifiers: 0x1800, title: "⌃⌥P")
 }
 
-struct DurationPreset: Identifiable, Equatable {
-    let name: String
-    let work: Int
-    let shortBreak: Int
-    let longBreak: Int
+struct DurationPreset: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var name: String
+    var work: Int
+    var shortBreak: Int
+    var longBreak: Int
+    var sessions = 4
 
-    var id: String { name }
+    var displayName: String { name.isEmpty ? "Untitled" : name }
 
-    static let all = [
-        DurationPreset(name: "Quick", work: 15, shortBreak: 3, longBreak: 10),
-        DurationPreset(name: "Classic", work: 25, shortBreak: 5, longBreak: 15),
-        DurationPreset(name: "Deep work", work: 50, shortBreak: 10, longBreak: 20),
-        DurationPreset(name: "Long haul", work: 90, shortBreak: 20, longBreak: 30),
+    /// Fixed ids, so a selection made before the first save stays valid.
+    static let builtIn = [
+        DurationPreset(id: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!, name: "Quick", work: 15, shortBreak: 3, longBreak: 10),
+        DurationPreset(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!, name: "Classic", work: 25, shortBreak: 5, longBreak: 15),
+        DurationPreset(id: UUID(uuidString: "00000000-0000-4000-8000-000000000003")!, name: "Deep work", work: 50, shortBreak: 10, longBreak: 20),
+        DurationPreset(id: UUID(uuidString: "00000000-0000-4000-8000-000000000004")!, name: "Long haul", work: 90, shortBreak: 20, longBreak: 30),
     ]
 }
 
@@ -36,6 +39,8 @@ struct Preferences: Codable, Equatable {
     var shortBreakMins = 5
     var longBreakMins = 15
     var cyclesBeforeLongBreak = 4
+    var presets = DurationPreset.builtIn
+    var presetID: DurationPreset.ID?
     var dailyGoal = 8
     var autoStartNext = false
     var requireLabelOnStart = false
@@ -58,14 +63,42 @@ struct Preferences: Codable, Equatable {
         }
     }
 
+    /// The preset the timer lengths match. `presetID` decides between equal ones.
     var preset: DurationPreset? {
-        DurationPreset.all.first { $0.work == workMins && $0.shortBreak == shortBreakMins && $0.longBreak == longBreakMins }
+        let matching = presets.filter {
+            $0.work == workMins && $0.shortBreak == shortBreakMins && $0.longBreak == longBreakMins
+                && $0.sessions == cyclesBeforeLongBreak
+        }
+        return matching.first { $0.id == presetID } ?? matching.first
     }
 
     mutating func apply(_ preset: DurationPreset) {
         workMins = preset.work
         shortBreakMins = preset.shortBreak
         longBreakMins = preset.longBreak
+        cyclesBeforeLongBreak = preset.sessions
+        presetID = preset.id
+    }
+
+    /// Starts from the current timer lengths.
+    mutating func addPreset(named name: String) -> DurationPreset {
+        let preset = DurationPreset(
+            name: name, work: workMins, shortBreak: shortBreakMins, longBreak: longBreakMins, sessions: cyclesBeforeLongBreak)
+        presets.append(preset)
+        presetID = preset.id
+        return preset
+    }
+
+    /// Changing the preset in use changes the timer too.
+    mutating func update(_ preset: DurationPreset) {
+        guard let index = presets.firstIndex(where: { $0.id == preset.id }) else { return }
+        let isInUse = self.preset?.id == preset.id
+        presets[index] = preset
+        if isInUse { apply(preset) }
+    }
+
+    mutating func removePreset(_ id: DurationPreset.ID) {
+        presets.removeAll { $0.id == id }
     }
 }
 
@@ -80,6 +113,8 @@ extension Preferences {
         try read(.shortBreakMins, into: &shortBreakMins)
         try read(.longBreakMins, into: &longBreakMins)
         try read(.cyclesBeforeLongBreak, into: &cyclesBeforeLongBreak)
+        try read(.presets, into: &presets)
+        presetID = try saved.decodeIfPresent(UUID.self, forKey: .presetID)
         try read(.dailyGoal, into: &dailyGoal)
         try read(.autoStartNext, into: &autoStartNext)
         try read(.requireLabelOnStart, into: &requireLabelOnStart)

@@ -4,6 +4,7 @@ import SwiftUI
 struct PomodoroApp: App {
     /// Also names the saved window frame.
     static let mainWindowID = "focus"
+    static let settingsWindowID = "settings"
 
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     private let model = AppModel.shared
@@ -17,10 +18,16 @@ struct PomodoroApp: App {
         .windowResizability(.contentMinSize)
         .commands { TimerCommands(model: model) }
 
-        Settings {
+        // A `Settings` scene would force the centered toolbar of tabbed preferences.
+        Window("Settings", id: Self.settingsWindowID) {
             SettingsView()
                 .environment(model)
         }
+        .defaultSize(width: 715, height: 640)
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
 
         MenuBarExtra {
             MenuBarView()
@@ -40,8 +47,18 @@ private struct TimerCommands: Commands {
     let model: AppModel
 
     var body: some Commands {
+        CommandGroup(replacing: .appSettings) { SettingsMenuItem() }
         CommandMenu("Timer") { TimerMenu(model: model) }
         CommandGroup(before: .toolbar) { ViewMenu(model: model) }
+    }
+}
+
+private struct SettingsMenuItem: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Settings…", systemImage: "gearshape") { openWindow(id: PomodoroApp.settingsWindowID) }
+            .keyboardShortcut(",")
     }
 }
 

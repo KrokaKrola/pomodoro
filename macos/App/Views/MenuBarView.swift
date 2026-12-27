@@ -3,7 +3,6 @@ import SwiftUI
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         let engine = model.engine
@@ -37,7 +36,7 @@ struct MenuBarView: View {
                 Button("Open Pomodoro", action: openMainWindow)
                 Spacer()
                 Button("Settings", systemImage: "gearshape") {
-                    openSettings()
+                    openWindow(id: PomodoroApp.settingsWindowID)
                     NSApp.activate()
                 }
                 .labelStyle(.iconOnly)

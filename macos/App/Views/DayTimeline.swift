@@ -7,26 +7,24 @@ struct DayTimeline: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let past = past
-        let upcoming = upcoming
+        let items = past + [current] + upcoming
 
         ScrollViewReader { scroller in
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(Array(past.enumerated()), id: \.offset) { index, item in
-                        TimelineRow(item: item, isFirst: index == 0, isLast: false)
-                    }
-                    TimelineRow(item: current, isFirst: past.isEmpty, isLast: upcoming.isEmpty)
-                        .id(Self.currentID)
-                    ForEach(Array(upcoming.enumerated()), id: \.offset) { index, item in
-                        TimelineRow(item: item, isFirst: false, isLast: index == upcoming.count - 1)
+                    ForEach(items) { item in
+                        TimelineRow(item: item, isFirst: item.id == items.first?.id, isLast: item.id == items.last?.id)
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     }
                 }
+                .animation(.smooth(duration: 0.5), value: items.map(\.id))
             }
             .scrollIndicators(.never)
             .padding(.horizontal, -8)
             .onAppear { scroller.scrollTo(Self.currentID, anchor: .center) }
-            .onChange(of: past.count) { withAnimation(.smooth) { scroller.scrollTo(Self.currentID, anchor: .center) } }
+            .onChange(of: items.map(\.id)) {
+                withAnimation(.smooth(duration: 0.5)) { scroller.scrollTo(Self.currentID, anchor: .center) }
+            }
         }
     }
 
@@ -34,12 +32,13 @@ struct DayTimeline: View {
         let sessions = model.statistics.sessions(on: model.today).map { session in
             let paused = session.pausedMinutes > 0 ? ", paused \(session.pausedMinutes.hoursAndMinutes)" : ""
             return TimelineItem(
-                phase: .past, start: session.start, title: session.label.isEmpty ? "Focus" : session.label,
+                id: session.id.uuidString, phase: .past, start: session.start,
+                title: session.label.isEmpty ? "Focus" : session.label, isLabel: !session.label.isEmpty,
                 detail: session.minutes.hoursAndMinutes + paused, note: session.note)
         }
         let breaks = model.statistics.breaks(on: model.today).map { record in
             TimelineItem(
-                phase: .past, start: record.start, title: record.stage.timelineTitle,
+                id: "break \(record.start.timeIntervalSinceReferenceDate)", phase: .past, start: record.start, title: record.stage.timelineTitle,
                 detail: Int(record.end.timeIntervalSince(record.start)).minutesRoundedUp.hoursAndMinutes)
         }
         return (sessions + breaks).sorted { ($0.start ?? .distantPast) < ($1.start ?? .distantPast) }
@@ -53,17 +52,19 @@ struct DayTimeline: View {
         default: engine.stage.timelineTitle
         }
         return TimelineItem(
-            phase: .current, start: engine.stageStartedAt, title: title,
+            id: Self.currentID, phase: .current, start: engine.stageStartedAt,
+            title: title, isLabel: engine.stage == .work && !model.taskLabel.isEmpty,
             detail: engine.status == .idle ? minutes.hoursAndMinutes : "\(minutes) min left")
     }
 
     /// Start times are known only while the timer runs, and move with every skip, pause or added minute.
     private var upcoming: [TimelineItem] {
         var start = model.engine.expectedEnd
-        return model.engine.upcoming.map { step in
+        let steps = model.engine.upcoming
+        return steps.enumerated().map { index, step in
             defer { start = start?.addingTimeInterval(TimeInterval(step.seconds)) }
             return TimelineItem(
-                phase: .upcoming, start: start,
+                id: "\(steps.count - index) before the end", phase: .upcoming, start: start,
                 title: step.session.map { "Focus \($0)" } ?? step.stage.timelineTitle,
                 detail: step.seconds.minutesRoundedUp.hoursAndMinutes)
         }
@@ -74,12 +75,15 @@ private extension Stage {
     var timelineTitle: String { self == .shortBreak ? "Break" : title }
 }
 
-private struct TimelineItem {
+private struct TimelineItem: Identifiable {
     enum Phase { case past, current, upcoming }
 
+    let id: String
     let phase: Phase
     let start: Date?
     let title: String
+    /// Written by the user and possibly long, so it gets the full width.
+    var isLabel = false
     let detail: String
     var note = ""
 }
@@ -95,21 +99,21 @@ private struct TimelineRow: View {
             Text(time)
                 .foregroundStyle(.secondary)
                 .frame(width: 48, alignment: .trailing)
+                .contentTransition(.numericText())
             rail
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title)
                     .fontWeight(item.phase == .current ? .bold : .regular)
                     .foregroundStyle(item.phase == .upcoming ? .secondary : .primary)
-                    .lineLimit(1)
+                    .lineLimit(item.phase == .current ? 3 : 2)
+                if item.isLabel { detail }
                 if !item.note.isEmpty {
                     Text(item.note).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
+            .padding(.vertical, 6)
             Spacer(minLength: 4)
-            Text(item.detail)
-                .font(.callout)
-                .foregroundStyle(item.phase == .current ? .primary : .secondary)
-                .fixedSize()
+            if !item.isLabel { detail }
         }
         .padding(.leading, 2)
         .padding(.trailing, 10)
@@ -117,6 +121,13 @@ private struct TimelineRow: View {
         .background(.white.opacity(item.phase == .current ? 0.15 : 0), in: .rect(cornerRadius: 12))
         .help(item.phase == .upcoming ? "Estimate, if you don’t pause or skip" : item.note)
         .accessibilityElement(children: .combine)
+    }
+
+    private var detail: some View {
+        Text(item.detail)
+            .font(.callout)
+            .foregroundStyle(item.phase == .current && !item.isLabel ? .primary : .secondary)
+            .fixedSize()
     }
 
     private var time: String {

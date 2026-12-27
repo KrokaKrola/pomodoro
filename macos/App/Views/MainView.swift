@@ -25,7 +25,7 @@ struct MainView: View {
             ToolbarItem(placement: .primaryAction) {
                 if model.tab == .timer {
                     Button("Today", systemImage: "sidebar.right") {
-                        withAnimation(.smooth) { showsTodayPanel.toggle() }
+                        showsTodayPanel.toggle()
                     }
                     .help(showsTodayPanel ? "Hide today’s sessions" : "Show today’s sessions")
                 }
@@ -38,6 +38,7 @@ struct MainView: View {
                 .overlay(.black.opacity(model.tab == .statistics ? 0.55 : 0))
         }
         .onBackdrop()
+        .tint(.white.opacity(0.35))
         .preferredColorScheme(.dark)
     }
 }

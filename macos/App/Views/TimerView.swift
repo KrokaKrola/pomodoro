@@ -5,7 +5,9 @@ private enum TimerFocus {
 }
 
 struct TimerView: View {
-    private static let widthForPanel: CGFloat = 740
+    private static let widthForPanel: CGFloat = 760
+    private static let panelWidth: CGFloat = 300
+    private static let panelMargin: CGFloat = 14
 
     @Environment(AppModel.self) private var model
     @FocusState private var focus: TimerFocus?
@@ -18,13 +20,9 @@ struct TimerView: View {
                 .padding(.horizontal, 44)
                 .frame(maxWidth: 680, maxHeight: .infinity)
                 .frame(maxWidth: .infinity)
-            if showsTodayPanel, width >= Self.widthForPanel {
-                TodayPanel()
-                    .frame(width: 280)
-                    .padding([.trailing, .bottom], 14)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
-            }
+            panel
         }
+        .animation(.smooth(duration: 0.45), value: isPanelVisible)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .background { focusableBackground }
@@ -48,10 +46,27 @@ struct TimerView: View {
         }
     }
 
+    private var isPanelVisible: Bool { showsTodayPanel && width >= Self.widthForPanel }
+
+    /// Stays in place and slides past the window edge: glass that is inserted or removed doesn't animate.
+    private var panel: some View {
+        let slot = Self.panelWidth + Self.panelMargin
+
+        return TodayPanel()
+            .frame(width: Self.panelWidth)
+            .padding(.bottom, Self.panelMargin)
+            .offset(x: isPanelVisible ? 0 : Self.panelMargin)
+            .frame(width: isPanelVisible ? slot : 0, alignment: .leading)
+            .opacity(isPanelVisible ? 1 : 0)
+            .allowsHitTesting(isPanelVisible)
+            .accessibilityHidden(!isPanelVisible)
+    }
+
     private var hero: some View {
         VStack(alignment: .leading, spacing: 0) {
             StageHeading()
             ClockFace()
+                .geometryGroup()
                 .padding(.bottom, 14)
             Group {
                 if model.engine.canExtendFocus, let session = model.lastSessionID {
@@ -138,20 +153,24 @@ private struct ClockFace: View {
 
 private struct PresetMenu: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         let preferences = model.preferences.values
 
         Menu {
-            ForEach(DurationPreset.all) { preset in
-                Toggle("\(preset.name)  \(preset.work) / \(preset.shortBreak)", isOn: Binding {
-                    preferences.preset == preset
+            ForEach(preferences.presets) { preset in
+                Toggle("\(preset.displayName)  \(preset.work) / \(preset.shortBreak)", isOn: Binding {
+                    preferences.preset?.id == preset.id
                 } set: { _ in model.preferences.values.apply(preset) })
             }
             Divider()
-            SettingsLink { Text("Custom…") }
+            Button("Edit Presets…") {
+                model.settingsNavigation.open(.presets)
+                openWindow(id: PomodoroApp.settingsWindowID)
+            }
         } label: {
-            Text("\(preferences.preset?.name ?? "Custom")  \(preferences.workMins) / \(preferences.shortBreakMins)")
+            Text("\(preferences.preset?.displayName ?? "Custom")  \(preferences.workMins) / \(preferences.shortBreakMins)")
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -269,6 +288,8 @@ struct ChipStyle: ButtonStyle {
 }
 
 private struct PlainField: View {
+    private static let longText = 36
+
     @Binding var text: String
     let prompt: String
     @FocusState.Binding var focus: TimerFocus?
@@ -279,7 +300,8 @@ private struct PlainField: View {
         TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(.white.opacity(0.6)))
             .textFieldStyle(.plain)
             .labelsHidden()
-            .font(.title.weight(.medium))
+            .font((text.count > Self.longText ? Font.title3 : .title).weight(.medium))
+            .frame(height: 28)
             .tint(.white)
             .focused($focus, equals: .textField)
             .onSubmit { onSubmit?() ?? (focus = .background) }

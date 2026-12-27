@@ -19,6 +19,7 @@ final class AppModel {
     let statistics: StatisticsStore
     let engine: TimerEngine
     let liveActivity = LiveActivity()
+    let settingsNavigation = SettingsNavigation()
 
     var tab = MainTab.timer
     var pendingConfirmation: Confirmation?
