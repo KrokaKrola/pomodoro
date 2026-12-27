@@ -5,14 +5,13 @@ private enum TimerFocus {
 }
 
 struct TimerView: View {
-    private static let widthForPanel: CGFloat = 760
+    static let widthForPanel: CGFloat = 760
     private static let panelWidth: CGFloat = 300
     private static let panelMargin: CGFloat = 14
 
     @Environment(AppModel.self) private var model
     @FocusState private var focus: TimerFocus?
-    @State private var width: CGFloat = 0
-    let showsTodayPanel: Bool
+    let isPanelVisible: Bool
 
     var body: some View {
         HStack(spacing: 0) {
@@ -22,9 +21,7 @@ struct TimerView: View {
                 .frame(maxWidth: .infinity)
             panel
         }
-        .animation(.smooth(duration: 0.45), value: isPanelVisible)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .background { focusableBackground }
         .defaultFocus($focus, .background)
         .task { focus = .background }
@@ -45,8 +42,6 @@ struct TimerView: View {
             }
         }
     }
-
-    private var isPanelVisible: Bool { showsTodayPanel && width >= Self.widthForPanel }
 
     /// Stays in place and slides past the window edge: glass that is inserted or removed doesn't animate.
     private var panel: some View {

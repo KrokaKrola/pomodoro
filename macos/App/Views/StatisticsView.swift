@@ -1,15 +1,15 @@
 import SwiftUI
 
 struct StatisticsView: View {
-    private static let widthForColumns: CGFloat = 780
+    static let widthForColumns: CGFloat = 780
 
-    @State private var width: CGFloat = 0
+    let hasColumns: Bool
     @State private var visibleMonth = Date.now
     @State private var selectedDay = Date.now
 
     var body: some View {
         ScrollView {
-            let layout = width >= Self.widthForColumns
+            let layout = hasColumns
                 ? AnyLayout(HStackLayout(alignment: .top, spacing: 14)) : AnyLayout(VStackLayout(spacing: 14))
             layout {
                 VStack(spacing: 14) {
@@ -26,7 +26,6 @@ struct StatisticsView: View {
             .padding(20)
             .frame(maxWidth: .infinity)
         }
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
 }
 

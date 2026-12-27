@@ -2,18 +2,27 @@ import SwiftUI
 
 struct MainView: View {
     @Environment(AppModel.self) private var model
+    private static let panelAnimation = Animation.smooth(duration: 0.45)
+
     @AppStorage("showsTodayPanel") private var showsTodayPanel = true
+    /// Kept here because the tabs are recreated on every switch.
+    @State private var width: CGFloat = 0
 
     var body: some View {
         @Bindable var model = model
 
         Group {
             switch model.tab {
-            case .timer: TimerView(showsTodayPanel: showsTodayPanel)
-            case .statistics: StatisticsView()
+            case .timer: TimerView(isPanelVisible: showsTodayPanel && width >= TimerView.widthForPanel)
+            case .statistics: StatisticsView(hasColumns: width >= StatisticsView.widthForColumns)
             }
         }
         .frame(minWidth: 440, maxWidth: .infinity, minHeight: 460, maxHeight: .infinity)
+        .animation(Self.panelAnimation, value: showsTodayPanel)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { newWidth in
+            let panelFitChanged = width > 0 && (width >= TimerView.widthForPanel) != (newWidth >= TimerView.widthForPanel)
+            withAnimation(panelFitChanged ? Self.panelAnimation : nil) { width = newWidth }
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $model.tab) {
