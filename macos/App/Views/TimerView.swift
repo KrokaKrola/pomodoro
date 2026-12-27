@@ -11,11 +11,13 @@ struct TimerView: View {
 
     @Environment(AppModel.self) private var model
     @FocusState private var focus: TimerFocus?
+    let isActive: Bool
     let isPanelVisible: Bool
 
     var body: some View {
         HStack(spacing: 0) {
             hero
+                .disabled(!isActive)
                 .padding(.horizontal, 44)
                 .frame(maxWidth: 680, maxHeight: .infinity)
                 .frame(maxWidth: .infinity)
@@ -24,7 +26,7 @@ struct TimerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { focusableBackground }
         .defaultFocus($focus, .background)
-        .task { focus = .background }
+        .task(id: isActive) { focus = isActive ? .background : nil }
         .alert(
             alertTitle, isPresented: isConfirming, presenting: model.pendingConfirmation
         ) { confirmation in
@@ -171,6 +173,7 @@ private struct PresetMenu: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
         .frame(height: TimerControls.height)
+        .hoverHighlight(in: .capsule)
         .glassEffect(.regular.interactive(), in: .capsule)
         .fixedSize()
         .help("Focus and break length")
@@ -297,6 +300,7 @@ private struct PlainField: View {
             .labelsHidden()
             .font((text.count > Self.longText ? Font.title3 : .title).weight(.medium))
             .frame(height: 28)
+            .hoverHighlight(in: .rect(cornerRadius: 12), color: .white.opacity(0.1), outset: CGSize(width: 10, height: 6))
             .tint(.white)
             .focused($focus, equals: .textField)
             .onSubmit { onSubmit?() ?? (focus = .background) }
@@ -354,6 +358,7 @@ struct TimerControls: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
+        .hoverHighlight(in: .circle)
         .glassEffect(.regular.interactive(), in: .circle)
         .accessibilityLabel(title)
         .help(title)
@@ -370,6 +375,7 @@ private struct PrimaryButtonStyle: ButtonStyle {
             .frame(width: 136, height: TimerControls.height)
             .background(.white, in: .capsule)
             .contentShape(.capsule)
+            .hoverHighlight(in: .capsule, color: stage.shades.middle.opacity(0.18))
             .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }

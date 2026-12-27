@@ -33,6 +33,7 @@ struct PresetList: View {
                     row(preset, isInUse: preset.id == preferences.preset?.id)
                 }
                 .buttonStyle(.plain)
+                .hoverHighlight(in: .rect(cornerRadius: 8), color: .primary.opacity(0.07), outset: CGSize(width: 6, height: 5))
                 .contextMenu {
                     Button("Use") { model.preferences.values.apply(preset) }
                     Button("Edit…") { model.settingsNavigation.open(.preset(preset.id)) }

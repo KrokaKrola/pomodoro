@@ -3,7 +3,9 @@ import SwiftUI
 struct StatisticsView: View {
     static let widthForColumns: CGFloat = 780
 
+    let isActive: Bool
     let hasColumns: Bool
+    @State private var scrollPosition = ScrollPosition()
     @State private var visibleMonth = Date.now
     @State private var selectedDay = Date.now
 
@@ -25,6 +27,11 @@ struct StatisticsView: View {
             .frame(maxWidth: 1100)
             .padding(20)
             .frame(maxWidth: .infinity)
+        }
+        .scrollPosition($scrollPosition)
+        .disabled(!isActive)
+        .onChange(of: isActive) {
+            if !isActive { scrollPosition.scrollTo(edge: .top) }
         }
     }
 }
@@ -142,6 +149,7 @@ private struct MonthHeatmap: View {
             }
         }
         .buttonStyle(.plain)
+        .hoverHighlight(in: .rect(cornerRadius: 10))
         .accessibilityLabel(Text("\(day, format: .dateTime.day().month(.wide)), \(minutes) minutes focused"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -244,11 +252,12 @@ struct PeriodButtons: View {
     let move: (Int) -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 2) {
             Button("Previous \(unit)", systemImage: "chevron.left") { move(-1) }.dimmedWhenDisabled(!canGoBack)
             Button("Next \(unit)", systemImage: "chevron.right") { move(1) }.dimmedWhenDisabled(!canGoForward)
         }
         .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
+        .buttonStyle(QuietButtonStyle())
+        .padding(EdgeInsets(top: -5, leading: 0, bottom: -5, trailing: -8))
     }
 }

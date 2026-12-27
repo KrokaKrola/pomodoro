@@ -12,6 +12,7 @@ struct LabelBreakdown: View {
     @State private var isExpanded = false
     @State private var renamed: String?
     @State private var newName = ""
+    @State private var hoveredTask: String?
 
     var body: some View {
         let totals = model.statistics.values.labelTotals(in: dayKeys)
@@ -36,7 +37,8 @@ struct LabelBreakdown: View {
             }
             if totals.count > Self.collapsedCount {
                 Button(isExpanded ? "Show Less" : "Show All \(totals.count)") { isExpanded.toggle() }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(QuietButtonStyle(textPadding: 8))
+                    .padding(.leading, -8)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,6 +56,15 @@ struct LabelBreakdown: View {
             HStack {
                 Text(entry.label).lineLimit(1)
                 Spacer()
+                Menu { taskActions(entry) } label: {
+                    Image(systemName: "ellipsis").frame(width: 22, height: 16).contentShape(.rect)
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .opacity(hoveredTask == entry.label ? 1 : 0)
+                .accessibilityLabel("Rename or merge")
                 Text(entry.minutes.compactDuration).foregroundStyle(.secondary).monospacedDigit()
             }
             GeometryReader { area in
@@ -64,19 +75,26 @@ struct LabelBreakdown: View {
             .frame(height: 5)
         }
         .contentShape(.rect)
-        .help("^[\(entry.count) session](inflect: true), right-click to rename or merge")
-        .contextMenu {
-            Button("Rename…") {
-                newName = entry.label
-                renamed = entry.label
-            }
-            Menu("Merge Into") {
-                ForEach(model.statistics.values.labelTotals().map(\.label).filter { $0 != entry.label }, id: \.self) { target in
-                    Button(target) { model.renameLabels([entry.label], to: target) }
-                }
+        .hoverHighlight(in: .rect(cornerRadius: 8), color: .white.opacity(0.07), outset: CGSize(width: 8, height: 5))
+        .onHover { isHovered in
+            if isHovered { hoveredTask = entry.label } else if hoveredTask == entry.label { hoveredTask = nil }
+        }
+        .help("^[\(entry.count) session](inflect: true)")
+        .contextMenu { taskActions(entry) }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func taskActions(_ entry: LabelStats) -> some View {
+        Button("Rename…") {
+            newName = entry.label
+            renamed = entry.label
+        }
+        Menu("Merge Into") {
+            ForEach(model.statistics.values.labelTotals().map(\.label).filter { $0 != entry.label }, id: \.self) { target in
+                Button(target) { model.renameLabels([entry.label], to: target) }
             }
         }
-        .accessibilityElement(children: .combine)
     }
 
     private func mergeSuggestion(_ labels: [String]) -> some View {

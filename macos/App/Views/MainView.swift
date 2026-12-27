@@ -3,19 +3,27 @@ import SwiftUI
 struct MainView: View {
     @Environment(AppModel.self) private var model
     private static let panelAnimation = Animation.smooth(duration: 0.45)
+    private static let pickerSlide = Duration.seconds(0.35)
 
     @AppStorage("showsTodayPanel") private var showsTodayPanel = true
-    /// Kept here because the tabs are recreated on every switch.
     @State private var width: CGFloat = 0
+    /// Follows `model.tab` once the picker's slide is over, for changes slow enough to freeze it.
+    @State private var settledTab = MainTab.timer
 
     var body: some View {
         @Bindable var model = model
 
-        Group {
-            switch model.tab {
-            case .timer: TimerView(isPanelVisible: showsTodayPanel && width >= TimerView.widthForPanel)
-            case .statistics: StatisticsView(hasColumns: width >= StatisticsView.widthForColumns)
-            }
+        // Both stay alive: building a page on every switch would freeze the picker's slide.
+        ZStack {
+            TimerView(isActive: isActive(.timer), isPanelVisible: showsTodayPanel && width >= TimerView.widthForPanel)
+                .shown(model.tab == .timer)
+            StatisticsView(isActive: isActive(.statistics), hasColumns: width >= StatisticsView.widthForColumns)
+                .id(Calendar.current.startOfDay(for: model.today))
+                .shown(model.tab == .statistics)
+        }
+        .task(id: model.tab) {
+            try? await Task.sleep(for: Self.pickerSlide)
+            if !Task.isCancelled { settledTab = model.tab }
         }
         .frame(minWidth: 440, maxWidth: .infinity, minHeight: 460, maxHeight: .infinity)
         .animation(Self.panelAnimation, value: showsTodayPanel)
@@ -32,23 +40,42 @@ struct MainView: View {
                 .pickerStyle(.segmented)
             }
             ToolbarItem(placement: .primaryAction) {
-                if model.tab == .timer {
-                    Button("Today", systemImage: "sidebar.right") {
-                        showsTodayPanel.toggle()
-                    }
-                    .help(showsTodayPanel ? "Hide today’s sessions" : "Show today’s sessions")
+                // Hidden by opacity with its own glass, because removing the item relayouts the toolbar.
+                Button { showsTodayPanel.toggle() } label: {
+                    Image(systemName: "sidebar.right")
+                        .font(.system(size: 15))
+                        .frame(width: 36, height: 36)
+                        .contentShape(.circle)
                 }
+                .buttonStyle(.plain)
+                .hoverHighlight(in: .circle)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .padding(.trailing, 4)
+                .accessibilityLabel("Today")
+                .help(showsTodayPanel ? "Hide today’s sessions" : "Show today’s sessions")
+                .shown(model.tab == .timer)
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         .toolbar(removing: .title)
-        .toolbarBackgroundVisibility(model.tab == .timer ? .hidden : .automatic, for: .windowToolbar)
+        .toolbarBackgroundVisibility(settledTab == .timer ? .hidden : .automatic, for: .windowToolbar)
         .containerBackground(for: .window) {
             StageBackdrop(stage: model.engine.stage)
-                .overlay(.black.opacity(model.tab == .statistics ? 0.55 : 0))
+                .overlay { Color.black.opacity(model.tab == .statistics ? 0.55 : 0).animation(.easeInOut(duration: 0.25), value: model.tab) }
         }
         .onBackdrop()
         .tint(.white.opacity(0.35))
         .preferredColorScheme(.dark)
+    }
+
+    private func isActive(_ tab: MainTab) -> Bool { tab == model.tab || tab == settledTab }
+}
+
+private extension View {
+    /// Fades out before the other page fades in, so that their texts don't overlap.
+    func shown(_ isShown: Bool) -> some View {
+        animation(isShown ? .easeOut(duration: 0.2).delay(0.1) : .easeOut(duration: 0.12)) { $0.opacity(isShown ? 1 : 0) }
+            .accessibilityHidden(!isShown)
     }
 }
 

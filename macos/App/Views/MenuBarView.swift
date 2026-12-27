@@ -34,6 +34,8 @@ struct MenuBarView: View {
             Rectangle().fill(.white.opacity(0.15)).frame(height: 1)
             HStack {
                 Button("Open Pomodoro", action: openMainWindow)
+                    .buttonStyle(QuietButtonStyle(textPadding: 8))
+                    .padding(.leading, -8)
                 Spacer()
                 Button("Settings", systemImage: "gearshape") {
                     openWindow(id: PomodoroApp.settingsWindowID)
@@ -43,7 +45,7 @@ struct MenuBarView: View {
                 Button("Quit", systemImage: "power") { NSApp.terminate(nil) }
                     .labelStyle(.iconOnly)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(QuietButtonStyle())
         }
         .padding(18)
         .frame(width: 290)

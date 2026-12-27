@@ -23,14 +23,17 @@ struct BreakScreenView: View {
                     .foregroundStyle(.white.opacity(0.8))
                 GlassEffectContainer(spacing: 14) {
                     HStack(spacing: 14) {
-                        if engine.status != .running {
-                            Button("Start Break", systemImage: "play.fill", action: engine.start)
+                        Group {
+                            if engine.status != .running {
+                                Button("Start Break", systemImage: "play.fill", action: engine.start)
+                            }
+                            if engine.canExtendFocus {
+                                Button("\(AppModel.extensionMinutes) More Minutes", systemImage: "plus", action: model.extendFocus)
+                            }
+                            Button("Skip Break", systemImage: "forward.end.fill", action: engine.skip)
+                            Button("Close", systemImage: "xmark", action: close)
                         }
-                        if engine.canExtendFocus {
-                            Button("\(AppModel.extensionMinutes) More Minutes", systemImage: "plus", action: model.extendFocus)
-                        }
-                        Button("Skip Break", systemImage: "forward.end.fill", action: engine.skip)
-                        Button("Close", systemImage: "xmark", action: close)
+                        .hoverHighlight(in: .capsule)
                     }
                     .buttonStyle(.glass)
                     .controlSize(.extraLarge)
