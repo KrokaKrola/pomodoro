@@ -29,4 +29,11 @@ extension Int {
     var compactDuration: String {
         self < 60 ? "\(self)m" : (Double(self) / 60).formatted(.number.precision(.fractionLength(0...1))) + "h"
     }
+    /// 75 → "1h 15m"
+    var hoursAndMinutes: String {
+        self < 60 ? "\(self)m" : self % 60 == 0 ? "\(self / 60)h" : "\(self / 60)h \(self % 60)m"
+    }
+
+    /// Seconds to minutes, so that a started minute counts.
+    var minutesRoundedUp: Int { (self + 59) / 60 }
 }

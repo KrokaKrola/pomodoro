@@ -12,18 +12,44 @@ struct FocusSession: Codable, Identifiable, Equatable {
     var note = ""
 }
 
+extension FocusSession {
+    var pausedMinutes: Int { max(0, Int(end.timeIntervalSince(start)) / 60 - minutes) }
+}
+
+struct BreakRecord: Codable, Equatable {
+    var stage: Stage
+    var start: Date
+    var end: Date
+}
+
 @Observable
 final class StatisticsStore {
     private(set) var values: Statistics
     private(set) var sessions: [FocusSession]
+    /// Only the latest day's, for the Today list.
+    private(set) var breaks: [BreakRecord]
     @ObservationIgnored private let file: JSONFile<Statistics>
     @ObservationIgnored private let sessionsFile: JSONFile<[FocusSession]>
+    @ObservationIgnored private let breaksFile: JSONFile<[BreakRecord]>
 
-    init(file: JSONFile<Statistics>, sessionsFile: JSONFile<[FocusSession]>) {
+    init(file: JSONFile<Statistics>, sessionsFile: JSONFile<[FocusSession]>, breaksFile: JSONFile<[BreakRecord]>) {
         self.file = file
         self.sessionsFile = sessionsFile
+        self.breaksFile = breaksFile
         values = file.load() ?? Statistics()
         sessions = sessionsFile.load() ?? []
+        breaks = breaksFile.load() ?? []
+    }
+
+    /// Breaks skipped within a minute are left out.
+    func record(_ record: BreakRecord) {
+        guard record.end.timeIntervalSince(record.start) >= 60 else { return }
+        breaks = breaks(on: record.end) + [record]
+        breaksFile.save(breaks)
+    }
+
+    func breaks(on date: Date) -> [BreakRecord] {
+        breaks.filter { Calendar.current.isDate($0.end, inSameDayAs: date) }
     }
 
     /// Belongs to the day it ended on.

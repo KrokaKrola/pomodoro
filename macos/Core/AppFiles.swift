@@ -7,6 +7,7 @@ struct AppFiles {
     var statistics: JSONFile<Statistics> { file("stats.json") }
     var session: JSONFile<SavedSession> { file("session.json") }
     var focusLog: JSONFile<[FocusSession]> { file("sessions.json") }
+    var breakLog: JSONFile<[BreakRecord]> { file("breaks.json") }
     var widget: JSONFile<WidgetSnapshot> { file(WidgetSnapshot.fileName) }
 
     private func file<T>(_ name: String) -> JSONFile<T> {

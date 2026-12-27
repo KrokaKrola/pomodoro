@@ -102,15 +102,31 @@ struct FilesTests {
     @Test func recordedSessionsSurviveReloadWithNotes() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let files = AppFiles(directory: root)
-        let store = StatisticsStore(file: files.statistics, sessionsFile: files.focusLog)
+        let store = StatisticsStore(file: files.statistics, sessionsFile: files.focusLog, breaksFile: files.breakLog)
         let session = FocusSession(label: "golang", start: .now.addingTimeInterval(-1500), end: .now, minutes: 25, completed: true)
         store.record(session)
         store.setNote("generics", for: session.id)
 
-        let reloaded = StatisticsStore(file: files.statistics, sessionsFile: files.focusLog)
+        let reloaded = StatisticsStore(file: files.statistics, sessionsFile: files.focusLog, breaksFile: files.breakLog)
         #expect(reloaded.sessions(on: .now).map(\.note) == ["generics"])
         #expect(reloaded.day(.now).focusMinutes == 25)
         #expect(reloaded.suggestions(for: "GO") == ["golang"])
+    }
+
+    @Test func breakLogKeepsOnlyRealBreaksOfTheLatestDay() {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = AppFiles(directory: root)
+        let store = StatisticsStore(file: files.statistics, sessionsFile: files.focusLog, breaksFile: files.breakLog)
+        let yesterday = Date.now.addingTimeInterval(-86400)
+        func rest(until end: Date, seconds: TimeInterval) -> BreakRecord {
+            BreakRecord(stage: .shortBreak, start: end.addingTimeInterval(-seconds), end: end)
+        }
+        store.record(rest(until: yesterday, seconds: 300))
+        store.record(rest(until: .now, seconds: 20))
+        #expect(store.breaks.map(\.end) == [yesterday])
+        store.record(rest(until: .now, seconds: 300))
+        #expect(store.breaks.count == 1)
+        #expect(files.breakLog.load()?.count == 1)
     }
 
     @Test func unreadableFileIsKeptAside() throws {

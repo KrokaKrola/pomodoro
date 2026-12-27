@@ -8,7 +8,16 @@ enum TimerStatus {
 enum TimerEvent: Equatable {
     case stateChanged
     case focusCredited(minutes: Int, completed: Bool)
+    /// Sent while `stageStartedAt` still belongs to the break.
+    case breakTaken(Stage)
     case stageEnded(finished: Stage, next: Stage, skipped: Bool)
+}
+
+struct PlannedStage: Equatable {
+    var stage: Stage
+    /// Position in the cycle, for focus sessions.
+    var session: Int?
+    var seconds: Int
 }
 
 struct TimerSnapshot: Codable, Equatable {
@@ -75,9 +84,36 @@ final class TimerEngine {
 
     private var focusedSeconds: Int { totalSeconds - remainingSeconds - manuallyRemovedSeconds }
 
-    /// nil unless running; moves later if the Mac sleeps.
+    /// nil unless running; moves later if the Mac sleeps. Reads `remainingSeconds` so views follow every change.
     var expectedEnd: Date? {
-        status == .running ? Date.now.addingTimeInterval(deadline - awakeTime()) : nil
+        guard status == .running, remainingSeconds > 0 else { return nil }
+        return Date.now.addingTimeInterval(deadline - awakeTime())
+    }
+
+    /// Everything after the current stage, up to and including the long break.
+    var upcoming: [PlannedStage] {
+        guard stage != .longBreak else { return [] }
+        let preferences = preferences.values
+        let lastSession = preferences.cyclesBeforeLongBreak
+
+        func breakAfter(_ session: Int) -> PlannedStage {
+            let next: Stage = session >= lastSession ? .longBreak : .shortBreak
+            return PlannedStage(stage: next, seconds: preferences.seconds(for: next))
+        }
+        var plan = stage == .work ? [breakAfter(currentPomodoro)] : []
+        let nextSession = stage == .work ? currentPomodoro + 1 : currentPomodoro
+        guard nextSession <= lastSession else { return plan }
+        for session in nextSession...lastSession {
+            plan.append(PlannedStage(stage: .work, session: session, seconds: preferences.seconds(for: .work)))
+            plan.append(breakAfter(session))
+        }
+        return plan
+    }
+
+    /// nil during the long break.
+    var secondsUntilLongBreak: Int? {
+        guard stage != .longBreak else { return nil }
+        return upcoming.dropLast().map(\.seconds).reduce(remainingSeconds, +)
     }
 
     // MARK: Actions
@@ -109,6 +145,7 @@ final class TimerEngine {
     /// Leaves the break and continues the focus session that just ended.
     func extendFocus(byMinutes minutes: Int) {
         guard stage.isBreak, let pomodoro = justFinishedPomodoro else { return }
+        reportBreak()
         enter(.work)
         currentPomodoro = pomodoro
         isExtension = true
@@ -134,6 +171,7 @@ final class TimerEngine {
 
     func reset() {
         creditPartialFocus()
+        reportBreak()
         currentPomodoro = 1
         enter(.work)
         onEvent?(.stateChanged)
@@ -217,6 +255,7 @@ final class TimerEngine {
                 onEvent?(.focusCredited(minutes: max(0, focusedSeconds) / 60, completed: !isExtension))
             }
         }
+        reportBreak()
         enter(stageAfterCurrent())
         if finished == .work, !skipped { justFinishedPomodoro = finishedPomodoro }
         if preferences.values.autoStartNext { run() }
@@ -238,6 +277,10 @@ final class TimerEngine {
         guard stage == .work, status != .idle else { return }
         let minutes = focusedSeconds / 60
         if minutes > 0 { onEvent?(.focusCredited(minutes: minutes, completed: false)) }
+    }
+
+    private func reportBreak() {
+        if stage.isBreak, status != .idle { onEvent?(.breakTaken(stage)) }
     }
 
     private func startTicker() {

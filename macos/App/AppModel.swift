@@ -46,7 +46,7 @@ final class AppModel {
         files.importTauriDataIfNeeded()
         self.files = files
         preferences = PreferencesStore(file: files.preferences)
-        statistics = StatisticsStore(file: files.statistics, sessionsFile: files.focusLog)
+        statistics = StatisticsStore(file: files.statistics, sessionsFile: files.focusLog, breaksFile: files.breakLog)
         engine = TimerEngine(preferences: preferences)
 
         if let saved = files.session.load() {
@@ -146,6 +146,8 @@ final class AppModel {
             today = .now
             statistics.record(session)
             lastSessionID = session.id
+        case let .breakTaken(stage):
+            statistics.record(BreakRecord(stage: stage, start: engine.stageStartedAt ?? .now, end: .now))
         case let .stageEnded(finished, next, skipped):
             announce(finished: finished, next: next, skipped: skipped)
             if finished == .work, !skipped, preferences.values.fullScreenBreak { breakScreen.show(model: self) }

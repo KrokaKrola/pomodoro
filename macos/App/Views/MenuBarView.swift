@@ -10,8 +10,7 @@ struct MenuBarView: View {
 
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(engine.stage.title)
-                    .font(.headline)
+                StageHeading(font: .headline)
                 Text(engine.clockText)
                     .font(.system(size: 56, weight: .bold).width(.expanded))
                     .monospacedDigit()
@@ -24,16 +23,16 @@ struct MenuBarView: View {
                         .lineLimit(1)
                 }
             }
-            CycleTrack()
+            SessionProgress(font: .callout)
             TimerControls(isCompact: true, stop: engine.reset)
                 .onChange(of: model.pendingConfirmation) {
                     if model.pendingConfirmation != nil { openMainWindow() }
                 }
             if engine.canExtendFocus {
                 Button("Focus \(AppModel.extensionMinutes) more minutes", action: model.extendFocus)
-                    .buttonStyle(.borderless)
+                    .buttonStyle(ChipStyle())
             }
-            Divider()
+            Rectangle().fill(.white.opacity(0.15)).frame(height: 1)
             HStack {
                 Button("Open Pomodoro", action: openMainWindow)
                 Spacer()

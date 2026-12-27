@@ -60,7 +60,7 @@ struct TimerView: View {
                     TaskField(focus: $focus)
                 }
             }
-            CycleTrack()
+            SessionProgress()
                 .padding(.top, 18)
                 .padding(.bottom, 26)
             TimerControls()
@@ -93,8 +93,9 @@ struct TimerView: View {
 
 // MARK: - Clock
 
-private struct StageHeading: View {
+struct StageHeading: View {
     @Environment(AppModel.self) private var model
+    var font = Font.title2
 
     var body: some View {
         let engine = model.engine
@@ -113,7 +114,7 @@ private struct StageHeading: View {
             }
             .foregroundStyle(.secondary)
         }
-        .font(.title2)
+        .font(font)
         .monospacedDigit()
     }
 }
@@ -252,7 +253,7 @@ private struct NoteField: View {
     }
 }
 
-private struct ChipStyle: ButtonStyle {
+struct ChipStyle: ButtonStyle {
     var isHighlighted = false
     @State private var isHovered = false
 

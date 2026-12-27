@@ -165,4 +165,50 @@ final class TimerEngineTests {
         #expect(restored.status == .paused)
         #expect(restored.clockText == "15:00")
     }
+
+    @Test func planCoversTheRestOfTheCycle() {
+        #expect(engine.upcoming.map(\.stage) == [
+            .shortBreak, .work, .shortBreak, .work, .shortBreak, .work, .longBreak,
+        ])
+        #expect(engine.upcoming.compactMap(\.session) == [2, 3, 4])
+        #expect(engine.secondsUntilLongBreak == (4 * 25 + 3 * 5) * 60)
+    }
+
+    @Test func planFollowsManualSkips() {
+        engine.start()
+        pass(minutes: 10)
+        engine.skip()
+        #expect(engine.stage == .shortBreak)
+        #expect(engine.upcoming.compactMap(\.session) == [2, 3, 4])
+        engine.skip()
+        #expect(engine.upcoming.compactMap(\.session) == [3, 4])
+        #expect(engine.secondsUntilLongBreak == (3 * 25 + 2 * 5) * 60)
+    }
+
+    @Test func planEndsWithTheLongBreak() {
+        for _ in 1...3 {
+            engine.start()
+            engine.skip()
+            engine.skip()
+        }
+        #expect(engine.upcoming.map(\.stage) == [.longBreak])
+        engine.start()
+        engine.skip()
+        #expect(engine.stage == .longBreak)
+        #expect(engine.upcoming.isEmpty)
+        #expect(engine.secondsUntilLongBreak == nil)
+    }
+
+    @Test func onlyStartedBreaksAreReported() {
+        engine.start()
+        pass(minutes: 25)
+        engine.skip()
+        #expect(!events.contains(.breakTaken(.shortBreak)))
+        engine.start()
+        pass(minutes: 25)
+        engine.start()
+        pass(minutes: 2)
+        engine.extendFocus(byMinutes: 5)
+        #expect(events.last == .breakTaken(.shortBreak))
+    }
 }
