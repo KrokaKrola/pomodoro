@@ -2,7 +2,8 @@ import SwiftUI
 
 @main
 struct PomodoroApp: App {
-    static let mainWindowID = "main"
+    /// Also names the saved window frame.
+    static let mainWindowID = "focus"
 
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     private let model = AppModel.shared
@@ -12,7 +13,7 @@ struct PomodoroApp: App {
             MainView()
                 .environment(model)
         }
-        .defaultSize(width: 440, height: 600)
+        .defaultSize(width: 900, height: 560)
         .windowResizability(.contentMinSize)
         .commands { TimerCommands(model: model) }
 

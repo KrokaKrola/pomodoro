@@ -2,17 +2,18 @@ import SwiftUI
 
 struct MainView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage("showsTodayPanel") private var showsTodayPanel = true
 
     var body: some View {
         @Bindable var model = model
 
         Group {
             switch model.tab {
-            case .timer: TimerView()
+            case .timer: TimerView(showsTodayPanel: showsTodayPanel)
             case .statistics: StatisticsView()
             }
         }
-        .frame(minWidth: 420, maxWidth: .infinity, minHeight: 520, maxHeight: .infinity)
+        .frame(minWidth: 440, maxWidth: .infinity, minHeight: 460, maxHeight: .infinity)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $model.tab) {
@@ -21,35 +22,38 @@ struct MainView: View {
                 }
                 .pickerStyle(.segmented)
             }
+            ToolbarItem(placement: .primaryAction) {
+                if model.tab == .timer {
+                    Button("Today", systemImage: "sidebar.right") {
+                        withAnimation(.smooth) { showsTodayPanel.toggle() }
+                    }
+                    .help(showsTodayPanel ? "Hide today’s sessions" : "Show today’s sessions")
+                }
+            }
         }
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(model.tab == .timer ? .hidden : .automatic, for: .windowToolbar)
         .containerBackground(for: .window) {
-            StageGlow(stage: model.engine.stage, isVisible: model.tab == .timer)
+            StageBackdrop(stage: model.engine.stage)
+                .overlay(.black.opacity(model.tab == .statistics ? 0.55 : 0))
         }
-    }
-}
-
-/// Neutral window with a soft light behind the dial.
-private struct StageGlow: View {
-    let stage: Stage
-    let isVisible: Bool
-
-    var body: some View {
-        ZStack {
-            Rectangle().fill(.background)
-            RadialGradient(
-                colors: [stage.tint.opacity(0.22), stage.tint.opacity(0)],
-                center: UnitPoint(x: 0.5, y: 0.36), startRadius: 40, endRadius: 330)
-            .opacity(isVisible ? 1 : 0)
-        }
-        .animation(.smooth(duration: 0.8), value: stage)
-        .animation(.smooth, value: isVisible)
+        .onBackdrop()
+        .preferredColorScheme(.dark)
     }
 }
 
 extension View {
+    /// Text levels for the colored backdrop. The system's gray levels are too faint on it.
+    func onBackdrop() -> some View {
+        foregroundStyle(.white, .white.opacity(0.78), .white.opacity(0.4))
+    }
+
+    /// Explicit text colors switch off the system's own dimming.
+    func dimmedWhenDisabled(_ isDisabled: Bool) -> some View {
+        disabled(isDisabled).opacity(isDisabled ? 0.4 : 1)
+    }
+
     func card() -> some View {
-        padding(16).background(.primary.opacity(0.045), in: .rect(cornerRadius: 20))
+        padding(18).background(.white.opacity(0.09), in: .rect(cornerRadius: 22))
     }
 }

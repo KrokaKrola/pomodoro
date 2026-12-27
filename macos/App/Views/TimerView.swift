@@ -5,37 +5,28 @@ private enum TimerFocus {
 }
 
 struct TimerView: View {
+    private static let widthForPanel: CGFloat = 740
+
     @Environment(AppModel.self) private var model
     @FocusState private var focus: TimerFocus?
+    @State private var width: CGFloat = 0
+    let showsTodayPanel: Bool
 
     var body: some View {
-        VStack(spacing: 24) {
-            TimerDial(engine: model.engine)
-                .frame(maxWidth: 300, maxHeight: 300)
-            VStack(spacing: 10) {
-                CycleIndicator(
-                    stage: model.engine.stage,
-                    currentPomodoro: model.engine.currentPomodoro,
-                    sessionsPerCycle: model.preferences.values.cyclesBeforeLongBreak)
-                statusLine
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(height: 18)
+        HStack(spacing: 0) {
+            hero
+                .padding(.horizontal, 44)
+                .frame(maxWidth: 680, maxHeight: .infinity)
+                .frame(maxWidth: .infinity)
+            if showsTodayPanel, width >= Self.widthForPanel {
+                TodayPanel()
+                    .frame(width: 280)
+                    .padding([.trailing, .bottom], 14)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
             }
-            Group {
-                if model.engine.canExtendFocus, let session = model.lastSessionID {
-                    NoteField(sessionID: session, focus: $focus)
-                } else {
-                    TaskField(focus: $focus)
-                }
-            }
-            .frame(maxWidth: 320)
-            .zIndex(1)
-            TimerControls()
         }
-        .padding(.horizontal, 32)
-        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .background { focusableBackground }
         .defaultFocus($focus, .background)
         .task { focus = .background }
@@ -57,16 +48,22 @@ struct TimerView: View {
         }
     }
 
-    @ViewBuilder private var statusLine: some View {
-        if model.pausedWhileAway {
-            Label("Paused while you were away", systemImage: "figure.walk")
-        } else if model.engine.canExtendFocus {
-            Button("Not done? Focus \(AppModel.extensionMinutes) more minutes", action: model.extendFocus)
-                .buttonStyle(.link)
-                .foregroundStyle(.link)
-        } else {
-            Text("\(model.todayStats.pomodoros) of \(model.preferences.values.dailyGoal) today")
-                .monospacedDigit()
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            StageHeading()
+            ClockFace()
+                .padding(.bottom, 14)
+            Group {
+                if model.engine.canExtendFocus, let session = model.lastSessionID {
+                    NoteField(sessionID: session, focus: $focus)
+                } else {
+                    TaskField(focus: $focus)
+                }
+            }
+            CycleTrack()
+                .padding(.top, 18)
+                .padding(.bottom, 26)
+            TimerControls()
         }
     }
 
@@ -94,67 +91,47 @@ struct TimerView: View {
     }
 }
 
-// MARK: - Dial
+// MARK: - Clock
 
-private struct TimerDial: View {
+private struct StageHeading: View {
     @Environment(AppModel.self) private var model
-    let engine: TimerEngine
-    private let ringWidth: CGFloat = 12
 
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(.primary.opacity(0.07), lineWidth: ringWidth)
-            Circle()
-                .trim(from: 0, to: engine.fractionRemaining)
-                .stroke(engine.stage.tint.gradient, style: StrokeStyle(lineWidth: ringWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .shadow(color: engine.stage.tint.opacity(engine.status == .running ? 0.5 : 0), radius: 14)
-                .animation(.linear(duration: 0.5), value: engine.fractionRemaining)
-                .animation(.smooth, value: engine.status)
+        let engine = model.engine
 
-            VStack(spacing: 4) {
-                Text(engine.isExtension ? "Extra Focus" : engine.stage.title)
-                    .font(.headline)
-                    .foregroundStyle(engine.stage.tint)
-                Text(engine.clockText)
-                    .font(.system(size: 66, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .contentTransition(.numericText(countsDown: true))
-                    .animation(.snappy, value: engine.remainingSeconds)
-                Group {
-                    if engine.status == .idle {
-                        PresetMenu()
-                    } else {
-                        adjustButtons
-                    }
+        HStack(spacing: 8) {
+            Text(engine.isExtension ? "Extra Focus" : engine.stage.title)
+                .fontWeight(.semibold)
+            Group {
+                if model.pausedWhileAway {
+                    Text("Paused while you were away")
+                } else if engine.status == .paused {
+                    Text("Paused")
+                } else if engine.status == .running, let end = engine.expectedEnd {
+                    Text("until \(end, format: .dateTime.hour().minute())")
                 }
-                .frame(height: 32)
             }
+            .foregroundStyle(.secondary)
         }
-        .padding(ringWidth / 2)
-        .aspectRatio(1, contentMode: .fit)
+        .font(.title2)
+        .monospacedDigit()
     }
+}
 
-    private var adjustButtons: some View {
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
-                adjustButton("Remove 1 minute", symbol: "minus", seconds: -60)
-                    .disabled(!engine.canRemoveMinute)
-                adjustButton("Add 1 minute", symbol: "plus", seconds: 60)
-                    .disabled(!engine.canAddMinute)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-        }
-    }
+private struct ClockFace: View {
+    @Environment(AppModel.self) private var model
 
-    private func adjustButton(_ title: String, symbol: String, seconds: Int) -> some View {
-        Button { engine.adjust(bySeconds: seconds) } label: {
-            Image(systemName: symbol).frame(width: 14, height: 14)
-        }
-        .accessibilityLabel(title)
-        .help(title)
+    var body: some View {
+        Text(model.engine.clockText)
+            .font(.system(size: 132, weight: .bold).width(.expanded))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.4)
+            .contentTransition(.numericText(countsDown: true))
+            .animation(.snappy, value: model.engine.remainingSeconds)
+            .opacity(model.engine.status == .paused ? 0.55 : 1)
+            .animation(.smooth, value: model.engine.status)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -177,46 +154,11 @@ private struct PresetMenu: View {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
-        .font(.callout)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 5)
+        .padding(.horizontal, 16)
+        .frame(height: TimerControls.height)
         .glassEffect(.regular.interactive(), in: .capsule)
         .fixedSize()
         .help("Focus and break length")
-    }
-}
-
-struct CycleIndicator: View {
-    let stage: Stage
-    let currentPomodoro: Int
-    let sessionsPerCycle: Int
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(1...max(1, sessionsPerCycle), id: \.self) { number in
-                let isActive = number == currentPomodoro && stage == .work
-                dot(isLit: isDone(number) || isActive, .work, width: isActive ? 26 : 8, height: 8)
-                if number < sessionsPerCycle {
-                    dot(isLit: isDone(number), .shortBreak, width: 5, height: 5)
-                }
-            }
-            dot(isLit: stage == .longBreak, .longBreak, width: 22, height: 5)
-        }
-        .animation(.smooth, value: currentPomodoro)
-        .animation(.smooth, value: stage)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(stage.title), session \(min(currentPomodoro, sessionsPerCycle)) of \(sessionsPerCycle)")
-    }
-
-    private func dot(isLit: Bool, _ stage: Stage, width: CGFloat, height: CGFloat) -> some View {
-        Capsule()
-            .fill(isLit ? AnyShapeStyle(stage.tint) : AnyShapeStyle(.primary.opacity(0.12)))
-            .frame(width: width, height: height)
-    }
-
-    /// `currentPomodoro` advances when focus ends, so this also covers the break that follows.
-    private func isDone(_ number: Int) -> Bool {
-        stage == .longBreak || number < currentPomodoro
     }
 }
 
@@ -237,15 +179,14 @@ private struct TaskField: View {
     var body: some View {
         @Bindable var model = model
 
-        GlassField(symbol: "tag", text: $model.labelDraft, prompt: "What are you working on?", focus: $focus, onSubmit: acceptHighlighted) {
-            model.labelDraft = model.taskLabel
-        }
-        .onKeyPress(.downArrow) { moveHighlight(by: 1) }
-        .onKeyPress(.upArrow) { moveHighlight(by: -1) }
-        .overlay(alignment: .bottom) {
-            if !suggestions.isEmpty {
-                suggestionList.offset(y: -46)
+        VStack(alignment: .leading, spacing: 10) {
+            PlainField(text: $model.labelDraft, prompt: "What are you working on?", focus: $focus, onSubmit: acceptHighlighted) {
+                model.labelDraft = model.taskLabel
             }
+            .onKeyPress(.downArrow) { moveHighlight(by: 1) }
+            .onKeyPress(.upArrow) { moveHighlight(by: -1) }
+            suggestionChips
+                .frame(height: 28)
         }
         .onDisappear(perform: commit)
         .onChange(of: model.labelDraft) {
@@ -255,28 +196,19 @@ private struct TaskField: View {
         .onChange(of: focus) { if focus != .textField { commit() } }
     }
 
-    private var suggestionList: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(suggestions.enumerated()), id: \.element) { index, label in
-                Button {
-                    model.labelDraft = label
-                    focus = .background
-                } label: {
-                    Text(label)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(.primary.opacity(index == highlighted ? 0.12 : 0), in: .rect(cornerRadius: 10))
-                        .contentShape(.rect)
+    private var suggestionChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(Array(suggestions.enumerated()), id: \.element) { index, label in
+                    Button(label) {
+                        model.labelDraft = label
+                        focus = .background
+                    }
+                    .buttonStyle(ChipStyle(isHighlighted: index == highlighted))
                 }
-                .buttonStyle(.plain)
-                .onHover { if $0 { highlighted = index } }
             }
         }
-        .padding(6)
-        .background(.regularMaterial, in: .rect(cornerRadius: 16))
-        .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
+        .scrollIndicators(.never)
     }
 
     private func moveHighlight(by step: Int) -> KeyPress.Result {
@@ -304,10 +236,15 @@ private struct NoteField: View {
     @State private var note = ""
 
     var body: some View {
-        GlassField(symbol: "square.and.pencil", text: $note, prompt: "What did you get done?", focus: $focus) {}
-            .onAppear { note = model.statistics.sessions.last { $0.id == sessionID }?.note ?? "" }
-            .onDisappear(perform: commit)
-            .onChange(of: focus) { if focus != .textField { commit() } }
+        VStack(alignment: .leading, spacing: 10) {
+            PlainField(text: $note, prompt: "What did you get done?", focus: $focus) {}
+            Button("Not done? Focus \(AppModel.extensionMinutes) more minutes", action: model.extendFocus)
+                .buttonStyle(ChipStyle())
+                .frame(height: 28)
+        }
+        .onAppear { note = model.statistics.sessions.last { $0.id == sessionID }?.note ?? "" }
+        .onDisappear(perform: commit)
+        .onChange(of: focus) { if focus != .textField { commit() } }
     }
 
     private func commit() {
@@ -315,8 +252,22 @@ private struct NoteField: View {
     }
 }
 
-private struct GlassField: View {
-    let symbol: String
+private struct ChipStyle: ButtonStyle {
+    var isHighlighted = false
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(.white.opacity(isHighlighted || isHovered || configuration.isPressed ? 0.32 : 0.15), in: .capsule)
+            .contentShape(.capsule)
+            .onHover { isHovered = $0 }
+    }
+}
+
+private struct PlainField: View {
     @Binding var text: String
     let prompt: String
     @FocusState.Binding var focus: TimerFocus?
@@ -324,69 +275,83 @@ private struct GlassField: View {
     let onCancel: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol)
-                .foregroundStyle(.secondary)
-            TextField(prompt, text: $text, prompt: Text(prompt))
-                .textFieldStyle(.plain)
-                .labelsHidden()
-                .focused($focus, equals: .textField)
-                .onSubmit { onSubmit?() ?? (focus = .background) }
-                .onExitCommand {
-                    onCancel()
-                    focus = .background
-                }
-            if focus == .textField, !text.isEmpty {
-                Button("Clear", systemImage: "xmark.circle.fill") { text = "" }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+        TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(.white.opacity(0.6)))
+            .textFieldStyle(.plain)
+            .labelsHidden()
+            .font(.title.weight(.medium))
+            .tint(.white)
+            .focused($focus, equals: .textField)
+            .onSubmit { onSubmit?() ?? (focus = .background) }
+            .onExitCommand {
+                onCancel()
+                focus = .background
             }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .glassEffect(.regular, in: .capsule)
     }
 }
 
 // MARK: - Controls
 
 struct TimerControls: View {
+    static let height: CGFloat = 46
+
     @Environment(AppModel.self) private var model
+    var isCompact = false
     var stop: (() -> Void)?
 
     var body: some View {
         let engine = model.engine
 
-        GlassEffectContainer(spacing: 14) {
-            HStack(spacing: 14) {
-                if !engine.isAtCycleStart {
-                    Button("Stop", systemImage: "stop.fill", action: stop ?? model.requestStop)
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
-                        .help("Stop and restart the cycle")
-                }
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
                 Button(action: model.toggleTimer) {
                     Label(engine.status.primaryActionTitle, systemImage: engine.status.primaryActionSymbol)
                         .contentTransition(.symbolEffect(.replace))
-                        .frame(minWidth: 110)
                 }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.capsule)
-                .tint(engine.stage.tint)
+                .buttonStyle(PrimaryButtonStyle(stage: engine.stage))
 
+                if engine.isAtCycleStart, !isCompact { PresetMenu() }
                 if !engine.isAtCycleStart {
-                    Button("Skip", systemImage: "forward.end.fill", action: engine.skip)
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
-                        .disabled(!engine.canSkip)
-                        .help("Skip to the next stage")
+                    roundButton("Skip to the next stage", symbol: "forward.end.fill", action: engine.skip)
+                        .dimmedWhenDisabled(!engine.canSkip)
+                    roundButton("Stop and restart the cycle", symbol: "stop.fill", action: stop ?? model.requestStop)
+                }
+                if engine.status != .idle, !isCompact {
+                    Spacer(minLength: 0)
+                    roundButton("Remove 1 minute", symbol: "minus") { engine.adjust(bySeconds: -60) }
+                        .dimmedWhenDisabled(!engine.canRemoveMinute)
+                    roundButton("Add 1 minute", symbol: "plus") { engine.adjust(bySeconds: 60) }
+                        .dimmedWhenDisabled(!engine.canAddMinute)
                 }
             }
-            .controlSize(.extraLarge)
         }
+        .animation(.smooth, value: engine.status)
         .animation(.smooth, value: engine.isAtCycleStart)
+    }
+
+    private func roundButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .frame(width: Self.height, height: Self.height)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel(title)
+        .help(title)
+    }
+}
+
+private struct PrimaryButtonStyle: ButtonStyle {
+    let stage: Stage
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(stage.shades.middle)
+            .frame(width: 136, height: TimerControls.height)
+            .background(.white, in: .capsule)
+            .contentShape(.capsule)
+            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }

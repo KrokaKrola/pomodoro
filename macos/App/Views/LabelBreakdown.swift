@@ -36,7 +36,7 @@ struct LabelBreakdown: View {
             }
             if totals.count > Self.collapsedCount {
                 Button(isExpanded ? "Show Less" : "Show All \(totals.count)") { isExpanded.toggle() }
-                    .buttonStyle(.link)
+                    .buttonStyle(.borderless)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -58,7 +58,7 @@ struct LabelBreakdown: View {
             }
             GeometryReader { area in
                 Capsule()
-                    .fill(Stage.work.tint)
+                    .fill(Color.chartAccent)
                     .frame(width: max(4, area.size.width * Double(entry.minutes) / Double(max(1, longest))))
             }
             .frame(height: 5)

@@ -16,7 +16,7 @@ struct WeekChart: View {
             Chart {
                 ForEach(days, id: \.self) { day in
                     BarMark(x: .value("Day", day, unit: .day), y: .value("Hours", hours(day)), width: .fixed(22))
-                        .foregroundStyle(Stage.work.tint.opacity(isDimmed(day) ? 0.4 : 1))
+                        .foregroundStyle(Color.chartAccent.opacity(isDimmed(day) ? 0.4 : 1))
                         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
                         .accessibilityLabel(Text(day, format: .dateTime.weekday(.wide)))
                         .accessibilityValue(minutes(day).compactDuration)

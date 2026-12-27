@@ -1,23 +1,32 @@
 import SwiftUI
 
 struct StatisticsView: View {
-    @Environment(AppModel.self) private var model
+    private static let widthForColumns: CGFloat = 780
+
+    @State private var width: CGFloat = 0
     @State private var visibleMonth = Date.now
     @State private var selectedDay = Date.now
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                TodaySummary()
-                WeekChart().card()
-                LabelBreakdown().card()
-                MonthHeatmap(visibleMonth: $visibleMonth, selectedDay: $selectedDay).card()
-                DayDetail(day: selectedDay).card()
+            let layout = width >= Self.widthForColumns
+                ? AnyLayout(HStackLayout(alignment: .top, spacing: 14)) : AnyLayout(VStackLayout(spacing: 14))
+            layout {
+                VStack(spacing: 14) {
+                    TodaySummary()
+                    WeekChart().card()
+                    LabelBreakdown().card()
+                }
+                VStack(spacing: 14) {
+                    MonthHeatmap(visibleMonth: $visibleMonth, selectedDay: $selectedDay).card()
+                    DayDetail(day: selectedDay).card()
+                }
             }
-            .frame(maxWidth: 600)
+            .frame(maxWidth: 1100)
             .padding(20)
             .frame(maxWidth: .infinity)
         }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
 }
 
@@ -34,7 +43,7 @@ private struct TodaySummary: View {
                 Circle().stroke(.primary.opacity(0.08), lineWidth: 8)
                 Circle()
                     .trim(from: 0, to: min(1, Double(done) / Double(max(1, goal))))
-                    .stroke(Stage.work.tint.gradient, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .stroke(Color.chartAccent, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 0) {
                     Text("\(done)").font(.system(.title, design: .rounded, weight: .semibold))
@@ -125,9 +134,9 @@ private struct MonthHeatmap: View {
                         .font(.system(size: 9, weight: .medium, design: .rounded))
                 }
             }
-            .foregroundStyle(level > 0.5 ? AnyShapeStyle(.white) : AnyShapeStyle(day > model.today ? .tertiary : .primary))
+            .foregroundStyle(level > 0.5 ? AnyShapeStyle(Color(hex: 0x2E0C2C)) : AnyShapeStyle(day > model.today ? .tertiary : .primary))
             .frame(maxWidth: .infinity, minHeight: 38)
-            .background(level > 0 ? AnyShapeStyle(Stage.work.tint.opacity(level)) : AnyShapeStyle(.primary.opacity(0.05)),
+            .background(level > 0 ? AnyShapeStyle(Color.chartAccent.opacity(level)) : AnyShapeStyle(.primary.opacity(0.05)),
                         in: .rect(cornerRadius: 10))
             .overlay {
                 if isSelected { RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.7), lineWidth: 2) }
@@ -201,7 +210,7 @@ private struct DayDetail: View {
     }
 }
 
-private struct SessionRow: View {
+struct SessionRow: View {
     let session: FocusSession
 
     var body: some View {
@@ -211,7 +220,7 @@ private struct SessionRow: View {
                 .monospacedDigit()
                 .frame(width: 44, alignment: .leading)
             Capsule()
-                .fill(Stage.work.tint.opacity(session.completed ? 1 : 0.35))
+                .fill(Color.chartAccent.opacity(session.completed ? 1 : 0.35))
                 .frame(width: 4)
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.label.isEmpty ? "No label" : session.label)
@@ -237,8 +246,8 @@ struct PeriodButtons: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Button("Previous \(unit)", systemImage: "chevron.left") { move(-1) }.disabled(!canGoBack)
-            Button("Next \(unit)", systemImage: "chevron.right") { move(1) }.disabled(!canGoForward)
+            Button("Previous \(unit)", systemImage: "chevron.left") { move(-1) }.dimmedWhenDisabled(!canGoBack)
+            Button("Next \(unit)", systemImage: "chevron.right") { move(1) }.dimmedWhenDisabled(!canGoForward)
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)

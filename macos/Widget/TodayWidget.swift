@@ -5,7 +5,8 @@ struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetSnapshot.widgetKind, provider: TodayProvider()) { entry in
             TodayWidgetView(entry: entry)
-                .containerBackground(.background, for: .widget)
+                .containerBackground(for: .widget) { entry.snapshot.stage.gradient }
+                .environment(\.colorScheme, .dark)
         }
         .configurationDisplayName("Today")
         .description("The timer, today’s goal and the last seven days.")
@@ -69,13 +70,13 @@ struct TodayWidgetView: View {
 
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(snapshot.stage.title).font(.headline).foregroundStyle(snapshot.stage.tint)
+                Text(snapshot.stage.title).font(.headline)
                 Spacer()
                 Button(intent: ToggleTimerIntent()) {
                     Image(systemName: snapshot.endDate == nil ? "play.fill" : "pause.fill")
                 }
                 .buttonBorderShape(.circle)
-                .tint(snapshot.stage.tint)
+                .tint(.white)
             }
             Group {
                 if let end = snapshot.endDate, end > entry.date {
@@ -84,13 +85,15 @@ struct TodayWidgetView: View {
                     Text(Duration.seconds(snapshot.remainingSeconds), format: .time(pattern: .minuteSecond(padMinuteToLength: 2)))
                 }
             }
-            .font(.system(size: 34, weight: .semibold, design: .rounded))
+            .font(.system(size: 30, weight: .bold).width(.expanded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .monospacedDigit()
             Text(snapshot.taskLabel.isEmpty ? " " : snapshot.taskLabel)
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             Spacer(minLength: 0)
             ProgressView(value: Double(min(snapshot.todayPomodoros, snapshot.dailyGoal)), total: Double(max(1, snapshot.dailyGoal)))
-                .tint(Stage.work.tint)
+                .tint(.white)
             Text("\(snapshot.todayPomodoros) of \(snapshot.dailyGoal) today").font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -105,7 +108,7 @@ struct TodayWidgetView: View {
                     VStack(spacing: 3) {
                         GeometryReader { area in
                             UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3)
-                                .fill(day.minutes > 0 ? AnyShapeStyle(Stage.work.tint) : AnyShapeStyle(.primary.opacity(0.12)))
+                                .fill(day.minutes > 0 ? AnyShapeStyle(.white) : AnyShapeStyle(.primary.opacity(0.12)))
                                 .frame(height: max(3, area.size.height * Double(day.minutes) / Double(busiest)))
                                 .frame(maxHeight: .infinity, alignment: .bottom)
                         }

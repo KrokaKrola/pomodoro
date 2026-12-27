@@ -8,33 +8,30 @@ struct MenuBarView: View {
     var body: some View {
         let engine = model.engine
 
-        VStack(spacing: 14) {
-            VStack(spacing: 2) {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(engine.stage.title)
                     .font(.headline)
-                    .foregroundStyle(engine.stage.tint)
                 Text(engine.clockText)
-                    .font(.system(size: 44, weight: .medium, design: .rounded))
+                    .font(.system(size: 56, weight: .bold).width(.expanded))
                     .monospacedDigit()
+                    .fixedSize()
                     .contentTransition(.numericText(countsDown: true))
                     .animation(.snappy, value: engine.remainingSeconds)
                 if !model.taskLabel.isEmpty {
                     Text(model.taskLabel)
-                        .foregroundStyle(.secondary)
+                        .font(.title3)
                         .lineLimit(1)
                 }
             }
-            CycleIndicator(
-                stage: engine.stage,
-                currentPomodoro: engine.currentPomodoro,
-                sessionsPerCycle: model.preferences.values.cyclesBeforeLongBreak)
-            TimerControls(stop: engine.reset)
+            CycleTrack()
+            TimerControls(isCompact: true, stop: engine.reset)
                 .onChange(of: model.pendingConfirmation) {
                     if model.pendingConfirmation != nil { openMainWindow() }
                 }
             if engine.canExtendFocus {
                 Button("Focus \(AppModel.extensionMinutes) more minutes", action: model.extendFocus)
-                    .buttonStyle(.link)
+                    .buttonStyle(.borderless)
             }
             Divider()
             HStack {
@@ -50,8 +47,11 @@ struct MenuBarView: View {
             }
             .buttonStyle(.borderless)
         }
-        .padding(16)
-        .frame(width: 280)
+        .padding(18)
+        .frame(width: 290)
+        .background { StageBackdrop(stage: engine.stage) }
+        .onBackdrop()
+        .environment(\.colorScheme, .dark)
     }
 
     private func openMainWindow() {
